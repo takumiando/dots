@@ -3,3 +3,6 @@
 *.tar.gz
 *.orig
 *.rej
+
+# Local color definitions generated from config/sway/themes/*.toml.
+/config/sway/theme.*

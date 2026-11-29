@@ -1,0 +1,45 @@
+@import url("../sway/theme.css");
+
+window#osd {
+    margin-bottom: 10px;
+    background: @background;
+    color: @foreground;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    font-family: "JetBrainsMono Nerd Font Mono", sans-serif;
+    font-size: 13px;
+}
+
+window#osd #container {
+    margin: 16px;
+}
+
+window#osd image,
+window#osd label {
+    color: @foreground;
+}
+
+window#osd progressbar,
+window#osd segmentedprogress {
+    min-height: 6px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+}
+
+window#osd trough,
+window#osd segment {
+    min-height: 6px;
+    background: alpha(@foreground, 0.25);
+    border: none;
+    border-radius: 0;
+}
+
+window#osd progress,
+window#osd segment.active {
+    min-height: 6px;
+    background: @foreground;
+    border: none;
+    border-radius: 0;
+}

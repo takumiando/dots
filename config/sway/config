@@ -1,0 +1,106 @@
+# SwayFX (also uses Sway's config path)
+include /etc/sway/config.d/*
+set $mod Mod4
+set $term ghostty
+include theme.conf
+# Display layout saved by nwg-displays.
+include outputs
+font pango:JetBrainsMono Nerd Font Mono 10
+
+gaps inner 20
+animation_duration_ms 250
+
+exec_always waypaper --restore
+
+seat * xcursor_theme Adwaita 32
+tiling_drag enable
+floating_modifier $mod normal
+
+input "type:touchpad" {
+    events disabled
+}
+
+input "2:10:TPPS/2_Elan_TrackPoint" {
+    accel_profile adaptive
+    pointer_accel 0.0
+}
+
+default_border normal 0
+default_floating_border normal 0
+titlebar_border_thickness 0
+
+# Connection settings opened from Waybar.
+for_window [app_id="^com[.]mitchellh[.]ghostty[.](nmtui|bluetui)$"] floating enable, move position center
+for_window [title="^Waypaper$"] floating enable, move position center
+
+# Complete initialization of the keyring unlocked by PAM at login.
+exec gnome-keyring-daemon --start --components=secrets
+exec waybar
+exec swaync
+exec ghostty --initial-window=false
+
+bindsym $mod+Return exec $term
+bindsym $mod+d exec rofi -show drun
+bindsym $mod+Shift+d exec nwg-displays
+bindsym --release $mod+c exec hyprpicker -a
+bindsym $mod+Shift+w exec waypaper
+bindsym $mod+Shift+n exec swaync-client --toggle-panel --skip-wait
+bindsym $mod+Shift+q kill
+bindsym $mod+f fullscreen toggle
+bindsym $mod+Shift+space floating toggle
+bindsym $mod+Shift+c reload
+bindsym $mod+Shift+e exit
+
+# Locking and idle handling are managed by the sway-session user services.
+bindsym $mod+Mod1+l exec systemctl --user start hyprlock.service
+# Enter idle after releasing the keys; any subsequent input wakes the displays.
+bindsym --release $mod+Shift+p exec sleep 0.3 && pkill -USR1 -u "$(id -u)" -x swayidle
+bindswitch --locked lid:on exec systemctl suspend
+
+# SwayOSD is started by sway-session.target; hardware keys also work while locked.
+bindsym --locked XF86AudioRaiseVolume exec swayosd-client --output-volume +5
+bindsym --locked XF86AudioLowerVolume exec swayosd-client --output-volume=-5
+bindsym --locked XF86AudioMute exec swayosd-client --output-volume mute-toggle
+bindsym --locked XF86AudioMicMute exec swayosd-client --input-volume mute-toggle
+bindsym --locked XF86MonBrightnessUp exec swayosd-client --brightness +5 --device intel_backlight
+bindsym --locked XF86MonBrightnessDown exec swayosd-client --brightness=-5 --device intel_backlight
+
+# Match Niri's media controls, including while the session is locked.
+bindsym --locked XF86AudioPlay exec playerctl play-pause
+bindsym --locked XF86AudioStop exec playerctl stop
+bindsym --locked XF86AudioPrev exec playerctl previous
+bindsym --locked XF86AudioNext exec playerctl next
+
+# Save PNGs and copy them to the clipboard.
+set $screenshot mkdir -p "$HOME/Pictures/Screenshots" && file="$HOME/Pictures/Screenshots/Screenshot from $(date '+%Y-%m-%d %H-%M-%S-%N').png" && grim -g "$geometry" "$file" && wl-copy --type image/png < "$file"
+bindsym --to-code --no-repeat Print exec geometry=$(swaymsg -r -t get_outputs | jq -er '.[] | select(.focused) | .rect | "\(.x),\(.y) \(.width)x\(.height)"') && $screenshot
+bindsym --to-code --release --no-repeat Shift+Print exec geometry=$(slurp -d) && $screenshot
+bindsym --to-code --release --no-repeat $mod+Print exec geometry=$(swaymsg -r -t get_tree | jq -r '.. | objects | select(.pid? and .visible? == true) | .rect | "\(.x),\(.y) \(.width)x\(.height)"' | slurp -r) && $screenshot
+
+bindsym $mod+h focus left
+bindsym $mod+j focus down
+bindsym $mod+k focus up
+bindsym $mod+l focus right
+bindsym $mod+Shift+h move left
+bindsym $mod+Shift+j move down
+bindsym $mod+Shift+k move up
+bindsym $mod+Shift+l move right
+
+bindsym $mod+1 workspace number 1
+bindsym $mod+2 workspace number 2
+bindsym $mod+3 workspace number 3
+bindsym $mod+4 workspace number 4
+bindsym $mod+5 workspace number 5
+bindsym $mod+6 workspace number 6
+bindsym $mod+7 workspace number 7
+bindsym $mod+8 workspace number 8
+bindsym $mod+9 workspace number 9
+bindsym $mod+Shift+1 move container to workspace number 1
+bindsym $mod+Shift+2 move container to workspace number 2
+bindsym $mod+Shift+3 move container to workspace number 3
+bindsym $mod+Shift+4 move container to workspace number 4
+bindsym $mod+Shift+5 move container to workspace number 5
+bindsym $mod+Shift+6 move container to workspace number 6
+bindsym $mod+Shift+7 move container to workspace number 7
+bindsym $mod+Shift+8 move container to workspace number 8
+bindsym $mod+Shift+9 move container to workspace number 9

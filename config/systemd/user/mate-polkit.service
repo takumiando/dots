@@ -1,0 +1,13 @@
+[Unit]
+Description=MATE Polkit authentication agent
+PartOf=sway-session.target
+After=graphical-session-pre.target
+
+[Service]
+Type=simple
+ExecStart=%h/.nix-profile/libexec/polkit-mate-authentication-agent-1
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=sway-session.target

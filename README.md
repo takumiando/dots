@@ -1,4 +1,7 @@
 # dots
 
-![](img/clean.png)
-![](img/dirty.png)
+![](img/cyan.png)
+![](img/green.png)
+![](img/orange.png)
+![](img/yellow.png)
+![](img/red.png)

@@ -1,0 +1,7 @@
+# Shared palette for Sway, Waybar, and Rofi.
+accent = "#85ccf0"
+background = "#000000"
+foreground = "#ffffff"
+on_accent = "#000000"
+inactive_background = "#000000"
+inactive_foreground = "#ffffff"

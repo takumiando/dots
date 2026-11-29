@@ -1,0 +1,8 @@
+# Match the previous Noctalia timeouts; do not suspend on idle.
+timeout 600 'systemctl --user start hyprlock.service'
+timeout 660 'swaymsg "output * power off"' resume 'swaymsg "output * power on"'
+
+# -w waits for the lock service to finish acquiring the session lock.
+before-sleep 'systemctl --user start hyprlock.service'
+after-resume 'swaymsg "output * power on"'
+lock 'systemctl --user start hyprlock.service'

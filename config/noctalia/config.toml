@@ -162,7 +162,7 @@ niri_overview_type_to_launch_enabled = true
 
 [theme]
     [theme.templates]
-    builtin_ids = [ "gtk3", "gtk4", "ghostty", "niri" ]
+    builtin_ids = [ "niri" ]
     community_ids = [ "yazi" ]
 
 [wallpaper]
@@ -224,6 +224,7 @@ show_value = false
 type = "takumi/fcitx5-indicator:indicator"
 
 [notification]
+enable_daemon = false
 border = false
 position = "top_right"
 

@@ -1,0 +1,9 @@
+[server]
+# Version 0.3.2 ignores 1.0; this rounds its built-in bottom gap to zero.
+top_margin = 0.99999
+max_volume = 100
+min_brightness = 0
+show_percentage = true
+duration = 1000
+
+[client]

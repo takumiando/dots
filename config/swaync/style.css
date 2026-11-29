@@ -1,0 +1,109 @@
+@import url("../sway/theme.css");
+
+/* SwayNC loads its packaged layout first; override its colors and geometry. */
+:root {
+    --cc-bg: @background;
+    --noti-border-color: @accent;
+    --noti-bg-darker: @inactive_background;
+    --noti-bg-hover: @inactive_background;
+    --noti-bg-focus: @inactive_background;
+    --noti-close-bg: @background;
+    --noti-close-bg-hover: @accent;
+    --text-color: @foreground;
+    --text-color-disabled: @inactive_foreground;
+    --bg-selected: @accent;
+    --border: none;
+    --border-radius: 0px;
+    --notification-shadow: none;
+    --font-size-body: 13px;
+    --font-size-summary: 13px;
+}
+
+* {
+    font-family: "JetBrainsMono Nerd Font Mono", sans-serif;
+    font-size: 13px;
+    border-radius: 0;
+    text-shadow: none;
+    box-shadow: none;
+}
+
+.control-center {
+    border: none;
+    margin: 0;
+    padding: 8px;
+}
+
+.control-center-list-placeholder image {
+    opacity: 0;
+}
+
+.notification-row .notification-background .notification,
+.notification-group.collapsed .notification-row .notification {
+    background: @accent;
+    color: @on_accent;
+}
+
+.floating-notifications {
+    margin: 10px;
+}
+
+.notification-row .notification-background {
+    --text-color: @on_accent;
+    --noti-bg-hover: @accent;
+    --noti-close-bg: @accent;
+    --noti-close-bg-hover: @accent;
+    padding: 0 0 8px;
+}
+
+.notification-row .notification-background .notification .notification-default-action {
+    padding: 12px;
+}
+
+button,
+.notification-action > button {
+    background: @inactive_background;
+    color: @inactive_foreground;
+    border: none;
+}
+
+button:hover,
+.close-button:hover,
+.notification-action > button:hover {
+    background: @accent;
+    color: @on_accent;
+}
+
+.notification .notification-action > button {
+    background: @accent;
+    color: @on_accent;
+}
+
+.widget-title {
+    color: @accent;
+}
+
+.widget-title > label {
+    font-size: 14px;
+}
+
+switch {
+    background: @inactive_background;
+    border: 1px solid @inactive_foreground;
+}
+
+switch slider {
+    background: @inactive_foreground;
+    border: none;
+    min-width: 16px;
+    min-height: 16px;
+}
+
+switch:checked,
+progressbar progress {
+    background: @accent;
+    border-color: @accent;
+}
+
+switch:checked slider {
+    background: @on_accent;
+}

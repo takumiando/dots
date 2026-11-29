@@ -1,0 +1,61 @@
+configuration {
+    modes: "drun";
+    terminal: "ghostty";
+    drun-display-format: "{name}";
+    display-drun: ">";
+    show-icons: false;
+    disable-history: false;
+    matching: "fuzzy";
+}
+
+@theme "dmenu"
+@import "../sway/theme.rasi"
+
+* {
+    font: "JetBrainsMono Nerd Font Mono 10";
+    background-color: @background;
+    text-color: @foreground;
+    border: 0px;
+    border-radius: 0px;
+}
+
+window {
+    location: north;
+    anchor: north;
+    width: 50%;
+    /* Match Waybar's 30px height to overlap its reserved area. */
+    y-offset: -30px;
+    padding: 6px 10px;
+}
+
+horibox {
+    spacing: 16px;
+}
+
+entry {
+    width: 100px;
+    placeholder: "";
+}
+
+listview {
+    layout: horizontal;
+    lines: 8;
+    spacing: 16px;
+    scrollbar: false;
+    fixed-height: true;
+    dynamic: false;
+}
+
+element {
+    padding: 0px;
+    children: [ element-text ];
+}
+
+element selected {
+    background-color: @background;
+    text-color: @accent;
+}
+
+element-text {
+    highlight: none;
+}

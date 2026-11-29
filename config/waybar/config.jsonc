@@ -1,0 +1,125 @@
+{
+    "include": "../sway/theme.waybar.json",
+    "layer": "top",
+    "height": 30,
+    "spacing": 4,
+    "modules-left": ["sway/workspaces"],
+    "modules-center": ["custom/media"],
+    "modules-right": [
+        "custom/fcitx5",
+        "network",
+        "bluetooth",
+        "group/audio",
+        "battery",
+        "clock"
+    ],
+    "sway/workspaces": {
+        "format": "{name}"
+    },
+    "custom/media": {
+        "exec": "sh \"$HOME/.config/waybar/scripts/media.sh\"",
+        "restart-interval": 1,
+        "return-type": "json",
+        "escape": true,
+        "hide-empty-text": true,
+        "min-length": 40,
+        "max-length": 40,
+        "on-click": "playerctl play-pause"
+    },
+    "custom/fcitx5": {
+        "exec": "sh \"$HOME/.config/waybar/scripts/fcitx5-indicator.sh\"",
+        "return-type": "json",
+        "restart-interval": 1
+    },
+    "network": {
+        "format": "NET offline",
+        "format-wifi": "NET wifi",
+        "format-ethernet": "NET wired",
+        "format-linked": "NET offline",
+        "format-disconnected": "NET offline",
+        "format-disabled": "NET off",
+        "tooltip-format-wifi": "SSID: {essid}\nSignal: {signalStrength}%\nIP: {ipaddr}/{cidr}",
+        "tooltip-format-ethernet": "Interface: {ifname}\nIP: {ipaddr}/{cidr}",
+        "tooltip-format-linked": "{ifname}\nNo IP address",
+        "tooltip-format-disconnected": "Disconnected",
+        "tooltip-format-disabled": "Wi-Fi disabled",
+        "on-click": "ghostty --class=com.mitchellh.ghostty.nmtui --title=nmtui --quit-after-last-window-closed=true -e nmtui"
+    },
+    "bluetooth": {
+        "format": "BT off",
+        "format-on": "BT none",
+        "format-off": "BT off",
+        "format-disabled": "BT off",
+        "format-no-controller": "BT off",
+        "format-connected": "BT {num_connections}",
+        "tooltip-format": "Bluetooth off",
+        "tooltip-format-on": "No devices connected",
+        "tooltip-format-disabled": "Bluetooth disabled",
+        "tooltip-format-no-controller": "No Bluetooth controller",
+        "tooltip-format-connected": "{device_enumerate}",
+        "tooltip-format-enumerate-connected": "{device_alias}",
+        "on-click": "ghostty --class=com.mitchellh.ghostty.bluetui --title=bluetui --quit-after-last-window-closed=true -e bluetui"
+    },
+    "group/audio": {
+        "orientation": "horizontal",
+        "drawer": {
+            "click-to-reveal": true,
+            "transition-duration": 200
+        },
+        "modules": [
+            "pulseaudio",
+            "pulseaudio/slider#output",
+            "pulseaudio#microphone",
+            "pulseaudio/slider#input"
+        ]
+    },
+    "pulseaudio": {
+        "format": "VOL {volume}%",
+        "format-muted": "VOL muted",
+        "scroll-step": 5,
+        "max-volume": 100,
+        "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+    },
+    "pulseaudio#microphone": {
+        "target": "source",
+        "format": "{format_source}",
+        "format-muted": "{format_source}",
+        "format-source": "MIC {volume}%",
+        "format-source-muted": "MIC muted",
+        "tooltip-format": "{source_desc}",
+        "scroll-step": 5,
+        "max-volume": 100,
+        "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"
+    },
+    "pulseaudio/slider#output": {
+        "target": "sink",
+        "min": 0,
+        "max": 100,
+        "orientation": "horizontal",
+        "zero-on-mute": false,
+        "unmute-on-volume-change": false
+    },
+    "pulseaudio/slider#input": {
+        "target": "source",
+        "min": 0,
+        "max": 100,
+        "orientation": "horizontal",
+        "zero-on-mute": false,
+        "unmute-on-volume-change": false
+    },
+    "battery": {
+        "interval": 5,
+        "states": {
+            "warning": 30,
+            "critical": 15
+        },
+        "format": "BAT {capacity}%",
+        "tooltip-format": "{timeTo}\n{power:.1f}W"
+    },
+    "clock": {
+        "interval": 1,
+        "format": "{:%H:%M}",
+        "tooltip-format": "{calendar}",
+        "on-click": "swaync-client --toggle-panel --skip-wait"
+    }
+}
