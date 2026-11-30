@@ -14,7 +14,8 @@
         "group/clock-notifications"
     ],
     "sway/workspaces": {
-        "format": "{name}"
+        "format": "{index}",
+        "format-for-negative-index": "{name}"
     },
     "custom/media": {
         "exec": "sh \"$HOME/.config/waybar/scripts/media.sh\"",

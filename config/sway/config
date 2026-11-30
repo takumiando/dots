@@ -86,21 +86,31 @@ bindsym $mod+Shift+j move down
 bindsym $mod+Shift+k move up
 bindsym $mod+Shift+l move right
 
-bindsym $mod+1 workspace number 1
-bindsym $mod+2 workspace number 2
-bindsym $mod+3 workspace number 3
-bindsym $mod+4 workspace number 4
-bindsym $mod+5 workspace number 5
-bindsym $mod+6 workspace number 6
-bindsym $mod+7 workspace number 7
-bindsym $mod+8 workspace number 8
-bindsym $mod+9 workspace number 9
-bindsym $mod+Shift+1 move container to workspace number 1
-bindsym $mod+Shift+2 move container to workspace number 2
-bindsym $mod+Shift+3 move container to workspace number 3
-bindsym $mod+Shift+4 move container to workspace number 4
-bindsym $mod+Shift+5 move container to workspace number 5
-bindsym $mod+Shift+6 move container to workspace number 6
-bindsym $mod+Shift+7 move container to workspace number 7
-bindsym $mod+Shift+8 move container to workspace number 8
-bindsym $mod+Shift+9 move container to workspace number 9
+# Reuse numbered workspaces on the focused output, including Sway's initial ones.
+# If a disconnected output's workspace is still elsewhere, pick a free name.
+set $workspace_name swaymsg -rt get_workspaces | jq -er --argjson n "$n" ' \
+    (.[] | select(.focused).output) as $out | \
+    first(.[] | select(.output == $out and .num == $n) | .name) // \
+    ([.[].name] as $used | "\($n):\($out)" | until(IN($used[]) | not; . + "+"))'
+set $switch_local target=$($workspace_name) && swaymsg workspace "$target"
+set $move_local target=$($workspace_name) && swaymsg move container to workspace "$target"
+
+focus_follows_mouse yes
+bindsym $mod+1 exec n=1 && $switch_local
+bindsym $mod+2 exec n=2 && $switch_local
+bindsym $mod+3 exec n=3 && $switch_local
+bindsym $mod+4 exec n=4 && $switch_local
+bindsym $mod+5 exec n=5 && $switch_local
+bindsym $mod+6 exec n=6 && $switch_local
+bindsym $mod+7 exec n=7 && $switch_local
+bindsym $mod+8 exec n=8 && $switch_local
+bindsym $mod+9 exec n=9 && $switch_local
+bindsym $mod+Shift+1 exec n=1 && $move_local
+bindsym $mod+Shift+2 exec n=2 && $move_local
+bindsym $mod+Shift+3 exec n=3 && $move_local
+bindsym $mod+Shift+4 exec n=4 && $move_local
+bindsym $mod+Shift+5 exec n=5 && $move_local
+bindsym $mod+Shift+6 exec n=6 && $move_local
+bindsym $mod+Shift+7 exec n=7 && $move_local
+bindsym $mod+Shift+8 exec n=8 && $move_local
+bindsym $mod+Shift+9 exec n=9 && $move_local
