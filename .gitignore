@@ -6,3 +6,6 @@
 
 # Local color definitions generated from config/sway/themes/*.toml.
 /config/sway/theme.*
+
+# Display layout saved by nwg-displays.
+/config/sway/outputs

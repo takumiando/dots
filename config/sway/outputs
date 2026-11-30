@@ -1,7 +1,0 @@
-# Edit from nwg-displays; Apply saves the display layout here.
-output eDP-1 {
-    scale 1
-}
-output HDMI-A-1 {
-    scale 2
-}
