@@ -114,7 +114,7 @@ button:hover {
     box-shadow: inset 0 -3px #ffffff;
 }
 
-#clock,
+#clock-notifications,
 #battery,
 #cpu,
 #memory,
@@ -152,6 +152,10 @@ button:hover {
 
 #clock {
     background-color: @background;
+}
+
+#custom-notifications {
+    color: @accent;
 }
 
 #battery {
