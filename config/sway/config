@@ -29,8 +29,8 @@ default_border normal 0
 default_floating_border normal 0
 titlebar_border_thickness 0
 
-# Connection settings opened from Waybar.
-for_window [app_id="^com[.]mitchellh[.]ghostty[.](nmtui|bluetui)$"] floating enable, move position center
+# Network and Bluetooth settings opened from Waybar.
+for_window [app_id="^com[.]mitchellh[.]ghostty[.](wifitui|bluetui)$"] floating enable, move position center
 for_window [title="^Waypaper$"] floating enable, move position center
 
 # Complete initialization of the keyring unlocked by PAM at login.

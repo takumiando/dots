@@ -50,7 +50,7 @@
         "tooltip-format-linked": "{ifname}\nNo IP address",
         "tooltip-format-disconnected": "Disconnected",
         "tooltip-format-disabled": "Wi-Fi disabled",
-        "on-click": "ghostty --class=com.mitchellh.ghostty.nmtui --title=nmtui --quit-after-last-window-closed=true -e nmtui"
+        "on-click": "ghostty --class=com.mitchellh.ghostty.wifitui --title=wifitui --quit-after-last-window-closed=true -e wifitui --theme=\"${XDG_CONFIG_HOME:-$HOME/.config}/sway/theme.wifitui.toml\""
     },
     "bluetooth": {
         "format": "BT off",
