@@ -74,10 +74,10 @@ bindsym --locked XF86AudioPrev exec playerctl previous
 bindsym --locked XF86AudioNext exec playerctl next
 
 # Save PNGs and copy them to the clipboard.
-set $screenshot mkdir -p "$HOME/Pictures/Screenshots" && file="$HOME/Pictures/Screenshots/Screenshot from $(date '+%Y-%m-%d %H-%M-%S-%N').png" && grim -g "$geometry" "$file" && wl-copy --type image/png < "$file"
-bindsym --to-code --no-repeat Print exec geometry=$(swaymsg -r -t get_outputs | jq -er '.[] | select(.focused) | .rect | "\(.x),\(.y) \(.width)x\(.height)"') && $screenshot
-bindsym --to-code --release --no-repeat Shift+Print exec geometry=$(slurp -d) && $screenshot
-bindsym --to-code --release --no-repeat $mod+Print exec geometry=$(swaymsg -r -t get_tree | jq -r '.. | objects | select(.pid? and .visible? == true) | .rect | "\(.x),\(.y) \(.width)x\(.height)"' | slurp -r) && $screenshot
+set $screenshot sh "$HOME/.config/sway/screenshot.sh"
+bindsym --to-code --no-repeat Print exec $screenshot output
+bindsym --to-code --release --no-repeat Shift+Print exec $screenshot region
+bindsym --to-code --no-repeat $mod+Print exec $screenshot window
 
 bindsym $mod+h focus left
 bindsym $mod+j focus down
