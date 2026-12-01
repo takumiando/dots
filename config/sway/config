@@ -55,8 +55,6 @@ bindsym --release $mod+Shift+e exec sh "$HOME/.config/sway/session-menu.sh"
 
 # Locking and idle handling are managed by the sway-session user services.
 bindsym $mod+Mod1+l exec systemctl --user start hyprlock.service
-# Enter idle after releasing the keys; any subsequent input wakes the displays.
-bindsym --release $mod+Shift+p exec sleep 0.3 && pkill -USR1 -u "$(id -u)" -x swayidle
 bindswitch --locked lid:on exec systemctl suspend
 
 # SwayOSD is started by sway-session.target; hardware keys also work while locked.
