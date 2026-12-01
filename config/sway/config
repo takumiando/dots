@@ -42,7 +42,7 @@ exec ghostty --initial-window=false
 bindsym $mod+Return exec $term
 bindsym $mod+d exec rofi -show drun
 bindsym $mod+Shift+d exec nwg-displays
-bindsym --release $mod+c exec hyprpicker -a
+bindsym --no-repeat $mod+c exec flock -n -o "$XDG_RUNTIME_DIR/hyprpicker.lock" hyprpicker -a
 bindsym $mod+Shift+w exec waypaper
 bindsym $mod+Shift+n exec swaync-client --toggle-panel --skip-wait
 bindsym $mod+Shift+q kill
