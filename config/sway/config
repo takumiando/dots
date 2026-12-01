@@ -51,7 +51,7 @@ bindsym $mod+Shift+space floating toggle
 bindsym $mod+Shift+minus move scratchpad
 bindsym $mod+minus scratchpad show
 bindsym $mod+Shift+c reload
-bindsym $mod+Shift+e exit
+bindsym --release $mod+Shift+e exec sh "$HOME/.config/sway/session-menu.sh"
 
 # Locking and idle handling are managed by the sway-session user services.
 bindsym $mod+Mod1+l exec systemctl --user start hyprlock.service
