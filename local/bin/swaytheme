@@ -6,7 +6,8 @@ usage() {
 Usage: swaytheme [--no-reload] THEME
 
 Read ~/.config/sway/themes/THEME.toml and apply its colors to Sway window
-titles, Waybar, wifitui, Rofi, SwayNC notifications/control center, SwayOSD, and Hyprlock.
+titles, Waybar, wifitui, bluetui, Rofi, SwayNC notifications/control center,
+SwayOSD, and Hyprlock.
 
 Theme colors (#RRGGBB):
   accent                required
@@ -18,11 +19,11 @@ Theme colors (#RRGGBB):
 Requires Go yq (nixpkgs#yq-go), jq, and flock (util-linux).
 --no-reload writes the color definitions without contacting running apps.
 Generated files: ~/.config/sway/theme.{conf,css,rasi,hyprlock}
-                 ~/.config/sway/theme.waybar.json and ~/.config/sway/theme.wifitui.toml
+                 ~/.config/sway/theme.{waybar.json,wifitui.toml,bluetui.ghostty}
 Waybar reloads its configuration and CSS immediately after applying the theme.
 SwayNC reloads its notification and control center colors immediately when running.
 SwayOSD restarts its user service to apply its background/foreground colors.
-Rofi and the Waybar wifitui launcher read the theme on each launch.
+Rofi and the Waybar launchers for wifitui and bluetui read the theme on each launch.
 Hyprlock reads the saved theme at the next lock.
 EOF
 }
@@ -119,6 +120,18 @@ NetworkUnknownIcon = " "
 NetworkSavedIcon = " "
 AccessPointIcon = ""
 EOF
+
+    # bluetui uses ANSI green for the focused border and yellow for its headers.
+    cat > "$bluetui_out" <<EOF
+# $header
+background = $background
+foreground = $foreground
+palette = 2=$accent
+palette = 3=$accent
+palette = 10=$accent
+palette = 11=$accent
+palette = 15=$foreground
+EOF
 }
 
 stage_output() {
@@ -129,8 +142,8 @@ stage_output() {
 }
 
 save_palette() (
-    sway_out='' css_out='' rofi_out='' hyprlock_out='' waybar_out='' wifitui_out=''
-    trap 'rm -f -- "$sway_out" "$css_out" "$rofi_out" "$hyprlock_out" "$waybar_out" "$wifitui_out"' EXIT
+    sway_out='' css_out='' rofi_out='' hyprlock_out='' waybar_out='' wifitui_out='' bluetui_out=''
+    trap 'rm -f -- "$sway_out" "$css_out" "$rofi_out" "$hyprlock_out" "$waybar_out" "$wifitui_out" "$bluetui_out"' EXIT
     trap 'exit 1' HUP INT TERM
     sway_out=$(stage_output conf)
     css_out=$(stage_output css)
@@ -138,9 +151,10 @@ save_palette() (
     hyprlock_out=$(stage_output hyprlock)
     waybar_out=$(stage_output waybar.json)
     wifitui_out=$(stage_output wifitui.toml)
+    bluetui_out=$(stage_output bluetui.ghostty)
     render_palette
 
-    set -- "$sway_out" "$css_out" "$rofi_out" "$hyprlock_out" "$waybar_out" "$wifitui_out"
+    set -- "$sway_out" "$css_out" "$rofi_out" "$hyprlock_out" "$waybar_out" "$wifitui_out" "$bluetui_out"
     chmod 644 "$@"
     for tmp do
         mv -fT -- "$tmp" "${tmp%.*}"

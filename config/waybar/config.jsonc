@@ -65,7 +65,7 @@
         "tooltip-format-no-controller": "No Bluetooth controller",
         "tooltip-format-connected": "{device_enumerate}",
         "tooltip-format-enumerate-connected": "{device_alias}",
-        "on-click": "ghostty --class=com.mitchellh.ghostty.bluetui --title=bluetui --quit-after-last-window-closed=true -e bluetui"
+        "on-click": "ghostty --class=com.mitchellh.ghostty.bluetui --title=bluetui --config-file=\"${XDG_CONFIG_HOME:-$HOME/.config}/sway/theme.bluetui.ghostty\" --quit-after-last-window-closed=true -e bluetui"
     },
     "group/audio": {
         "orientation": "horizontal",
