@@ -64,8 +64,8 @@ bindsym --locked XF86AudioRaiseVolume exec swayosd-client --output-volume +5
 bindsym --locked XF86AudioLowerVolume exec swayosd-client --output-volume=-5
 bindsym --locked XF86AudioMute exec swayosd-client --output-volume mute-toggle
 bindsym --locked XF86AudioMicMute exec swayosd-client --input-volume mute-toggle
-bindsym --locked XF86MonBrightnessUp exec swayosd-client --brightness +5 --device intel_backlight
-bindsym --locked XF86MonBrightnessDown exec swayosd-client --brightness=-5 --device intel_backlight
+bindsym --locked XF86MonBrightnessUp exec swayosd-client --brightness +5
+bindsym --locked XF86MonBrightnessDown exec swayosd-client --brightness=-5
 
 # Match Niri's media controls, including while the session is locked.
 bindsym --locked XF86AudioPlay exec playerctl play-pause
