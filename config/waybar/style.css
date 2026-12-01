@@ -127,7 +127,6 @@ button:hover {
 #tray,
 #mode,
 #idle_inhibitor,
-#scratchpad,
 #power-profiles-daemon,
 #mpd {
     padding: 0 10px;
@@ -158,7 +157,8 @@ button:hover {
     padding-right: 10px;
 }
 
-#custom-notifications {
+#custom-notifications,
+#scratchpad {
     color: @accent;
 }
 
@@ -359,11 +359,7 @@ label:focus {
 }
 
 #scratchpad {
-    background: #000000;
-}
-
-#scratchpad.empty {
-	background-color: transparent;
+    padding: 0 5px;
 }
 
 #privacy {
