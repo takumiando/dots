@@ -6,6 +6,7 @@
     "modules-left": ["sway/workspaces", "sway/scratchpad"],
     "modules-center": ["custom/media"],
     "modules-right": [
+        "custom/recording",
         "custom/fcitx5",
         "network",
         "bluetooth",
@@ -32,6 +33,13 @@
         "min-length": 40,
         "max-length": 40,
         "on-click": "playerctl play-pause"
+    },
+    "custom/recording": {
+        "exec": "systemctl --user is-active --quiet sway-record.service && echo REC",
+        "interval": 1,
+        "hide-empty-text": true,
+        "tooltip": false,
+        "on-click": "systemctl --user stop sway-record.service"
     },
     "custom/fcitx5": {
         "exec": "sh \"$HOME/.config/waybar/scripts/fcitx5-indicator.sh\"",
