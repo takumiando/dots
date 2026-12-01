@@ -48,6 +48,8 @@ bindsym $mod+Shift+n exec swaync-client --toggle-panel --skip-wait
 bindsym $mod+Shift+q kill
 bindsym $mod+f fullscreen toggle
 bindsym $mod+Shift+space floating toggle
+bindsym $mod+Shift+minus move scratchpad
+bindsym $mod+minus scratchpad show
 bindsym $mod+Shift+c reload
 bindsym $mod+Shift+e exit
 
