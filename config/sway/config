@@ -39,13 +39,13 @@ exec waybar
 exec swaync
 exec ghostty --initial-window=false
 
-bindsym $mod+Return exec $term
+bindsym --no-repeat $mod+Return exec $term
 bindsym $mod+d exec rofi -show drun
 bindsym $mod+Shift+d exec nwg-displays
 bindsym --no-repeat $mod+c exec flock -n -o "$XDG_RUNTIME_DIR/hyprpicker.lock" hyprpicker -a
 bindsym $mod+Shift+w exec waypaper
 bindsym $mod+Shift+n exec swaync-client --toggle-panel --skip-wait
-bindsym $mod+Shift+q kill
+bindsym --no-repeat $mod+Shift+q kill
 bindsym $mod+f fullscreen toggle
 bindsym $mod+Shift+space floating toggle
 bindsym $mod+Shift+minus move scratchpad
