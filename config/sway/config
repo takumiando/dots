@@ -33,6 +33,7 @@ titlebar_border_thickness 0
 # Network and Bluetooth settings opened from Waybar.
 for_window [app_id="^com[.]mitchellh[.]ghostty[.](wifitui|bluetui)$"] floating enable, move position center
 for_window [title="^Waypaper$"] floating enable, move position center
+for_window [title="^nwg-displays$"] floating enable, move position center
 
 # Complete initialization of the keyring unlocked by PAM at login.
 exec gnome-keyring-daemon --start --components=secrets
