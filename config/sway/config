@@ -89,12 +89,13 @@ bindsym $mod+Shift+j move down
 bindsym $mod+Shift+k move up
 bindsym $mod+Shift+l move right
 
-# Reuse numbered workspaces on the focused output, including Sway's initial ones.
-# If a disconnected output's workspace is still elsewhere, pick a free name.
+# Reuse Sway's initial numbered workspaces. Give new ones nonnumeric names
+# so Waybar clicks select the full name, with the local number after the colon.
 set $workspace_name swaymsg -rt get_workspaces | jq -er --argjson n "$n" ' \
     (.[] | select(.focused).output) as $out | \
-    first(.[] | select(.output == $out and .num == $n) | .name) // \
-    ([.[].name] as $used | "\($n):\($out)" | until(IN($used[]) | not; . + "+"))'
+    first(.[] | select(.output == $out) | select(.num == $n or \
+        (.name | startswith("@") and endswith(":\($n)"))) | .name) // \
+    ([.[].name] as $used | "@\($out):\($n)" | until(IN($used[]) | not; "@" + .))'
 set $switch_local target=$($workspace_name) && swaymsg workspace "$target"
 set $move_local target=$($workspace_name) && swaymsg move container to workspace "$target"
 
