@@ -89,7 +89,9 @@ button:hover {
 }
 
 #workspaces button {
-    padding: 0 5px;
+    min-width: 0;
+    /* Match two 10px module paddings plus Waybar's 4px spacing. */
+    padding: 0 12px;
     background-color: @background;
     background-image: none;
     box-shadow: none;
