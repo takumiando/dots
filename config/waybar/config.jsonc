@@ -36,8 +36,8 @@
         "on-click": "playerctl play-pause"
     },
     "custom/recording": {
-        "exec": "systemctl --user is-active --quiet sway-record.service && echo REC",
-        "interval": 1,
+        "exec": "sh \"$HOME/.config/sway/record.sh\" status",
+        "interval": 0.5,
         "hide-empty-text": true,
         "tooltip": false,
         "on-click": "systemctl --user stop sway-record.service"

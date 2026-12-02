@@ -2,6 +2,15 @@
 set -eu
 
 unit=sway-record.service
+if [ "${1:-}" = status ]; then
+    pid=$(systemctl --user show "$unit" --property=MainPID --value)
+    [ "${pid:-0}" -gt 0 ] || exit 0
+    elapsed=$(ps -p "$pid" -o etimes=) || exit 0
+    printf 'REC %02d:%02d:%02d\n' \
+        "$((elapsed / 3600))" "$((elapsed / 60 % 60))" "$((elapsed % 60))"
+    exit 0
+fi
+
 if systemctl --user is-active --quiet "$unit"; then
     exec systemctl --user stop "$unit"
 fi
