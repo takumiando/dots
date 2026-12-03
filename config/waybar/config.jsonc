@@ -26,14 +26,15 @@
         "on-click": "swaymsg scratchpad show"
     },
     "custom/media": {
-        "exec": "sh \"$HOME/.config/waybar/scripts/media.sh\"",
+        "exec": "bash \"$HOME/.config/waybar/scripts/media.sh\"",
         "restart-interval": 1,
         "return-type": "json",
         "escape": true,
         "hide-empty-text": true,
-        "min-length": 40,
-        "max-length": 40,
-        "on-click": "sh \"$HOME/.config/waybar/scripts/media.sh\" play-pause"
+        "min-length": 46,
+        "max-length": 46,
+        "align": 0,
+        "on-click": "bash \"$HOME/.config/waybar/scripts/media.sh\" play-pause"
     },
     "custom/recording": {
         "exec": "sh \"$HOME/.config/sway/record.sh\" status",
