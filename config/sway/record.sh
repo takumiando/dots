@@ -20,4 +20,4 @@ dir="$HOME/Videos/Screencasts"
 mkdir -p "$dir"
 exec systemd-run --user --collect --unit="$unit" \
     --property=PartOf=sway-session.target --property=KillSignal=SIGINT --property=KillMode=mixed \
-    gpu-screen-recorder -w "$output" -f 60 -o "$dir/$(date '+%Y-%m-%d_%H-%M-%S-%N').mp4"
+    gpu-screen-recorder -w "$output" -f 60 -a default_output -o "$dir/$(date '+%Y-%m-%d_%H-%M-%S-%N').mp4"
