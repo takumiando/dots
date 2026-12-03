@@ -33,7 +33,7 @@
         "hide-empty-text": true,
         "min-length": 40,
         "max-length": 40,
-        "on-click": "playerctl play-pause"
+        "on-click": "sh \"$HOME/.config/waybar/scripts/media.sh\" play-pause"
     },
     "custom/recording": {
         "exec": "sh \"$HOME/.config/sway/record.sh\" status",

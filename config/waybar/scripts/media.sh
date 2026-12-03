@@ -1,5 +1,33 @@
 #!/bin/sh
 
+select_player() {
+    status=Stopped
+    player=
+    while read -r state instance; do
+        case "$state" in
+            Playing)
+                status=$state
+                player=$instance
+                return
+                ;;
+            Paused)
+                if [ -z "$player" ]; then
+                    status=$state
+                    player=$instance
+                fi
+                ;;
+        esac
+    done <<EOF
+$(playerctl --all-players status --format '{{status}} {{playerInstance}}' 2>/dev/null)
+EOF
+}
+
+if [ "${1-}" = play-pause ]; then
+    select_player
+    [ -z "$player" ] || exec playerctl --player "$player" play-pause
+    exit 0
+fi
+
 previous_text=
 frame=0
 columns=0
@@ -7,17 +35,15 @@ columns=0
 trap 'exit 0' INT TERM
 
 while :; do
-    status=$(playerctl status 2>/dev/null) || status=Stopped
-    case "$status" in
-        Playing|Paused)
-            text=$(playerctl metadata --format '{{title}}
+    select_player
+    text=
+    if [ -n "$player" ]; then
+        text=$(playerctl --player "$player" metadata --format '{{title}}
 {{artist}}' 2>/dev/null | jq -Rrs '
-                split("\n") | map(select(length > 0)) | join(" - ")
-                | gsub("[\r\t]"; " ")
-            ')
-            ;;
-        *) text= ;;
-    esac
+            split("\n") | map(select(length > 0)) | join(" - ")
+            | gsub("[\r\t]"; " ")
+        ')
+    fi
 
     if [ "$text" != "$previous_text" ]; then
         frame=0
