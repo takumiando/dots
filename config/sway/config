@@ -10,6 +10,7 @@ font pango:JetBrainsMono Nerd Font Mono 10
 gaps inner 20
 animation_duration_ms 250
 shadows enable
+shadows_on_csd enable
 
 exec_always waypaper --restore
 
