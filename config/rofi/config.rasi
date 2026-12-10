@@ -7,6 +7,8 @@ configuration {
     click-to-exit: false;
     disable-history: false;
     matching: "fuzzy";
+    sort: true;
+    sorting-method: "fzf";
 }
 
 @theme "dmenu"
