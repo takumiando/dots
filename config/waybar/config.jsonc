@@ -29,7 +29,6 @@
         "exec": "bash \"$HOME/.config/waybar/scripts/media.sh\"",
         "restart-interval": 1,
         "return-type": "json",
-        "escape": true,
         "hide-empty-text": true,
         "min-length": 46,
         "max-length": 46,

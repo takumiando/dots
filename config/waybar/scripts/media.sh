@@ -28,6 +28,8 @@ if [ "${1-}" = play-pause ]; then
     exit 0
 fi
 
+# The shell relays UTF-8 bytes without interpreting them.
+LC_ALL=C
 previous_text=
 title_since=0
 columns=0
@@ -35,6 +37,8 @@ spectrum_pid=
 retry_at=0
 quiet_bars='⣀⣀⣀⣀'
 spectrum=$quiet_bars
+scroll_interval=0.025
+spectrum_timeout=0.125
 
 stop_spectrum() {
     if [[ -n $spectrum_pid ]]; then
@@ -48,7 +52,7 @@ stop_spectrum() {
 
 spectrum_bars() {
     # Each row raises the left dot column; each character raises the right one.
-    exec awk -F= '
+    LC_ALL=C.UTF-8 exec awk -F= '
         BEGIN { split("⣀⣠⣰⣸ ⣄⣤⣴⣼ ⣆⣦⣶⣾ ⣇⣧⣷⣿", rows, " ") }
         /^frame:/ { band = 0; bars = "" }
         /^lavfi\.astats\.[1-8]\.RMS_level=/ {
@@ -76,21 +80,45 @@ start_spectrum() {
 
 update_spectrum() {
     local bars
-    if [[ -n $spectrum_pid ]] && ! kill -0 "$spectrum_pid" 2>/dev/null; then
-        stop_spectrum
-        retry_at=$((SECONDS + 5))
-    fi
     if [[ -z $spectrum_pid ]]; then
         if (( SECONDS < retry_at )); then
-            sleep 0.125
+            wait_for_player -t "$spectrum_timeout"
             return
         fi
         start_spectrum
     fi
-    # The audio stream clocks the display. A stalled monitor must not block MPRIS.
-    if IFS= read -r -t 0.125 -u "$spectrum_fd" bars; then
+    # A timeout keeps the last bars. EOF means the monitor needs to restart.
+    if IFS= read -r -t "$spectrum_timeout" -u "$spectrum_fd" bars; then
         spectrum=$bars
+    elif (( $? == 1 )); then
+        stop_spectrum
+        retry_at=$((SECONDS + 5))
     fi
+}
+
+send_title() {
+    # Quote metadata for both Pango markup and the JSON strings it travels in.
+    printf '%s' "$text" | jq -Rrs --argjson columns "$columns" '
+        def markup: @html | gsub("\\\\"; "&#92;");
+        def json_string_content: @json | .[1:-1];
+
+        # Approximate glyph advances for the 13 px font and its fallbacks.
+        def glyph_width:
+            if test("[\\p{Emoji_Presentation}\uFE0F]") then 16
+            elif test("[\uFF61-\uFF9F]") then 7
+            elif test("[\\p{Han}\\p{Hiragana}\\p{Katakana}\\p{Hangul}\u3000-\u303F\u30A0-\u30FF\uFF01-\uFF60\uFFE0-\uFFE6]") then 13
+            else 8
+            end;
+
+        def glyph_markup:
+            if . == " " then "<span fallback=\"false\"> </span>" else markup end;
+
+        ["title", (markup | json_string_content)]
+        + (if $columns > 40 then
+            [(. + "   ") | scan("\\X") | (glyph_width | tostring), (glyph_markup | json_string_content)]
+        else [] end)
+        | join("\t")
+    '
 }
 
 update_player() {
@@ -108,6 +136,11 @@ update_player() {
         title_since=${EPOCHREALTIME/./}
         # Count display columns so Japanese titles also start scrolling when needed.
         columns=$(printf '%s' "$text" | LC_ALL=C.UTF-8 wc -L)
+        spectrum_timeout=0.125
+        if (( columns > 40 )); then
+            spectrum_timeout=$scroll_interval
+        fi
+        send_title
         previous_text=$text
     fi
 }
@@ -148,42 +181,87 @@ watch_players() {
     ')
 }
 
-# Metadata has already been flattened to one line without tabs. Keep one JSON
-# formatter running so redrawing the spectrum does not spawn a jq per frame.
-exec > >(exec jq -Rc --unbuffered '
-        split("\t") as [$status, $spectrum, $width, $tick, $text]
-        | ($width | tonumber) as $columns
-        | ($tick | tonumber) as $frame
-        | (if $columns > 40 then
-            ($text + "   ") as $ring
-            | ($frame % (($ring | length) + 15)) as $phase
-            # Sixteen eighth-second frames hold the beginning for two seconds.
-            | (if $phase < 16 then 0 else $phase - 15 end) as $offset
-            | ($ring * 3)[$offset:$offset + 40]
-        else
-            $text
-        end) as $title
-        | {
-            text: (if $title == "" then "" else $spectrum + "  " + $title end),
-            tooltip: $text,
-            class: ($status | ascii_downcase)
+wait_for_player() {
+    if IFS= read -r "$@" -u "$events_fd"; then
+        # Coalesce a burst of signals. On EOF Waybar restarts the subscription.
+        while read -r -t 0 -u "$events_fd"; do
+            IFS= read -r -u "$events_fd" || exit 1
+        done
+        update_player
+    elif (( $? <= 128 )); then
+        exit 1
+    fi
+}
+
+# The title record contains pre-escaped JSON text and width/text pairs. Frame
+# records only need the status, spectrum and elapsed time.
+format_media() {
+    LC_ALL=C exec awk -F '\t' '
+        BEGIN { viewport = 320; pixels_per_second = 64; hold_ms = 2000 }
+
+        $1 == "title" {
+            tooltip = $2
+            strip = ""
+            delete glyph_at
+            delete pixel_offset
+            delete markup_offset
+            lap_width = 0
+            for (field = 3; field <= NF; field += 2) lap_width += $field
+            if (lap_width == 0) next
+            # Extend through the seam so a viewport is always one slice.
+            glyph_count = (NF - 2) / 2
+            pixel = 0
+            for (glyph = 0; pixel < lap_width + viewport; ++glyph) {
+                field = 3 + (glyph % glyph_count) * 2
+                markup_offset[glyph] = length(strip) + 1
+                pixel_offset[glyph] = pixel
+                strip = strip $(field + 1)
+                end = pixel + $field
+                while (pixel < end) glyph_at[pixel++] = glyph
+            }
+            markup_offset[glyph] = length(strip) + 1
+            pixel_offset[glyph] = pixel
+            scroll_ms = int((lap_width * 1000 + pixels_per_second - 1) / pixels_per_second)
+            next
         }
-    ')
+
+        function edge(glyph, visible,    text, width, percent) {
+            text = substr(strip, markup_offset[glyph], markup_offset[glyph + 1] - markup_offset[glyph])
+            width = pixel_offset[glyph + 1] - pixel_offset[glyph]
+            if (visible == width) return text
+            percent = int(visible * 100 / width + 0.5)
+            return sprintf("<span size=\\\"%d%%\\\" alpha=\\\"%d%%\\\">%s</span>", percent, percent, text)
+        }
+
+        $1 == "frame" {
+            title = tooltip
+            if (lap_width > 0) {
+                phase = ($4 > 0 ? $4 : 0) % (hold_ms + scroll_ms)
+                position = phase > hold_ms ? int((phase - hold_ms) * pixels_per_second / 1000) : 0
+                right_edge = position + viewport
+                first = glyph_at[position]
+                last = glyph_at[right_edge - 1]
+                middle = substr(strip, markup_offset[first + 1], markup_offset[last] - markup_offset[first + 1])
+                title = edge(first, pixel_offset[first + 1] - position) middle edge(last, right_edge - pixel_offset[last])
+            }
+            label = title == "" ? "" : $3 "  " title
+            printf "{\"text\":\"%s\",\"tooltip\":\"%s\",\"class\":\"%s\"}\n", label, tooltip, tolower($2)
+            fflush()
+        }
+    '
+}
+
+exec > >(format_media)
 
 exec {events_fd}< <(watch_players)
 events_pid=$!
 trap 'stop_spectrum; kill "$events_pid" 2>/dev/null; wait "$events_pid" 2>/dev/null' EXIT
 trap 'exit 0' INT TERM
 
-IFS= read -r -u "$events_fd" || exit 1
-update_player
+wait_for_player
 while :; do
     if read -r -t 0 -u "$events_fd"; then
-        # Coalesce a burst of signals. On EOF Waybar restarts the subscription.
-        while read -r -t 0 -u "$events_fd"; do
-            IFS= read -r -u "$events_fd" || exit 1
-        done
-        update_player
+        wait_for_player
     fi
 
     if [[ $status == Playing && -n $text ]]; then
@@ -193,16 +271,15 @@ while :; do
     fi
 
     now=${EPOCHREALTIME/./}
-    frame=$(( (now - title_since) / 125000 ))
-    printf '%s\t%s\t%d\t%d\t%s\n' "$status" "$spectrum" "$columns" "$frame" "$text"
+    elapsed_ms=$(( (now - title_since) / 1000 ))
+    printf 'frame\t%s\t%s\t%d\n' "$status" "$spectrum" "$elapsed_ms"
 
     if [[ $status != Playing || -z $text ]]; then
         if (( columns > 40 )); then
-            sleep 0.125
+            wait_for_player -t "$scroll_interval"
         else
             # A static label needs no more frames until a player changes.
-            IFS= read -r -u "$events_fd" || exit 1
-            update_player
+            wait_for_player
         fi
     fi
 done
