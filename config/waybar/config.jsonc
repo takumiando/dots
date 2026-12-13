@@ -36,8 +36,9 @@
         "on-click": "bash \"$HOME/.config/waybar/scripts/media.sh\" play-pause"
     },
     "custom/recording": {
-        "exec": "sh \"$HOME/.config/sway/record.sh\" status",
-        "interval": 0.5,
+        "exec": "sh \"$HOME/.config/sway/record.sh\" watch",
+        "return-type": "json",
+        "restart-interval": 1,
         "hide-empty-text": true,
         "tooltip": false,
         "on-click": "systemctl --user stop sway-record.service"

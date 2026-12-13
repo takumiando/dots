@@ -2,6 +2,24 @@
 set -eu
 
 unit=sway-record.service
+if [ "${1:-}" = watch ]; then
+    script_dir=$(dirname "$(realpath "$0")")
+    helper_dir=$script_dir/../waybar/scripts
+    # shellcheck source=config/waybar/scripts/native-helper.sh
+    if . "$helper_dir/native-helper.sh" &&
+        helper=$(build_status_helper "$helper_dir/waybar-status.c") && "$helper" --check; then
+        exec "$helper" recording
+    fi
+    previous=:
+    while :; do
+        label=$(sh "$0" status) || label=
+        if [ "$label" != "$previous" ]; then
+            printf '{"text":"%s"}\n' "$label"
+            previous=$label
+        fi
+        sleep 0.5
+    done
+fi
 if [ "${1:-}" = status ]; then
     pid=$(systemctl --user show "$unit" --property=MainPID --value)
     [ "${pid:-0}" -gt 0 ] || exit 0
