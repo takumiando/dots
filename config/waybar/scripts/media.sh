@@ -39,6 +39,8 @@ quiet_bars='⣀⣀⣀⣀'
 spectrum=$quiet_bars
 scroll_interval=0.025
 spectrum_timeout=0.125
+spectrum_renderer=
+spectrum_prepared=0
 
 stop_spectrum() {
     if [[ -n $spectrum_pid ]]; then
@@ -50,8 +52,18 @@ stop_spectrum() {
     spectrum=$quiet_bars
 }
 
+build_spectrum_renderer() {
+    local source binary
+    source=$(realpath "$0") || return 1
+    # shellcheck source=config/waybar/scripts/native-helper.sh
+    . "${source%/*}/native-helper.sh" || return 1
+    binary=$(build_native_helper "${source%/*}/spectrum.c" -lm) || return 1
+    "$binary" </dev/null >/dev/null 2>&1 || return 1
+    printf '%s\n' "$binary"
+}
+
 spectrum_bars() {
-    # Each row raises the left dot column; each character raises the right one.
+    # Used when the native renderer cannot be built.
     LC_ALL=C.UTF-8 exec awk -F= '
         BEGIN { split("⣀⣠⣰⣸ ⣄⣤⣴⣼ ⣆⣦⣶⣾ ⣇⣧⣷⣿", rows, " ") }
         /^frame:/ { band = 0; bars = "" }
@@ -66,15 +78,23 @@ spectrum_bars() {
 }
 
 start_spectrum() {
+    if (( ! spectrum_prepared )); then
+        spectrum_renderer=$(build_spectrum_renderer) || spectrum_renderer=
+        spectrum_prepared=1
+    fi
     # 1,000 samples at 24 kHz give one complete eight-band frame every 1/24 s.
     local bands='[b1][b2][b3][b4][b5][b6][b7][b8]'
-    local filter="acrossover=split=90 180 375 750 1500 3000 6000${bands};"
-    filter+="${bands}amerge=inputs=8,asetnsamples=n=1000,"
-    filter+='astats=metadata=1:reset=1:measure_perchannel=RMS_level:measure_overall=none,'
-    filter+='ametadata=mode=print:file=-:direct=1'
-    exec {spectrum_fd}< <(exec ffmpeg -nostdin -loglevel error -filter_complex_threads 1 \
-        -f pulse -name 'Waybar spectrum' -sample_rate 24000 -channels 1 -fragment_size 2000 -i @DEFAULT_MONITOR@ \
-        -filter_complex "$filter" -f null - > >(spectrum_bars))
+    local filter="acrossover=split=90 180 375 750 1500 3000 6000${bands};${bands}amerge=inputs=8"
+    local -a capture=(ffmpeg -nostdin -loglevel error -filter_complex_threads 1 \
+        -f pulse -name 'Waybar spectrum' -sample_rate 24000 -channels 1 -fragment_size 2000 -i @DEFAULT_MONITOR@)
+    if [[ -n $spectrum_renderer ]]; then
+        exec {spectrum_fd}< <(exec "${capture[@]}" -filter_complex "$filter" \
+            -c:a pcm_f32le -flush_packets 1 -f f32le - > >(exec "$spectrum_renderer"))
+    else
+        filter+=',asetnsamples=n=1000,astats=metadata=1:reset=1:measure_perchannel=RMS_level:measure_overall=none,'
+        filter+='ametadata=mode=print:file=-:direct=1'
+        exec {spectrum_fd}< <(exec "${capture[@]}" -filter_complex "$filter" -f null - > >(spectrum_bars))
+    fi
     spectrum_pid=$!
 }
 
@@ -201,6 +221,7 @@ format_media() {
 
         $1 == "title" {
             tooltip = $2
+            title_changed = 1
             strip = ""
             delete glyph_at
             delete pixel_offset
@@ -234,10 +255,14 @@ format_media() {
         }
 
         $1 == "frame" {
-            title = tooltip
+            position = 0
             if (lap_width > 0) {
                 phase = ($4 > 0 ? $4 : 0) % (hold_ms + scroll_ms)
                 position = phase > hold_ms ? int((phase - hold_ms) * pixels_per_second / 1000) : 0
+            }
+            if (!title_changed && $2 == previous_status && $3 == previous_bars && position == previous_position) next
+            title = tooltip
+            if (lap_width > 0) {
                 right_edge = position + viewport
                 first = glyph_at[position]
                 last = glyph_at[right_edge - 1]
@@ -247,6 +272,10 @@ format_media() {
             label = title == "" ? "" : $3 "  " title
             printf "{\"text\":\"%s\",\"tooltip\":\"%s\",\"class\":\"%s\"}\n", label, tooltip, tolower($2)
             fflush()
+            title_changed = 0
+            previous_status = $2
+            previous_bars = $3
+            previous_position = position
         }
     '
 }
