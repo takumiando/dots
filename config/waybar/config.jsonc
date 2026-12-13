@@ -132,6 +132,7 @@
             "critical": 20
         },
         "format": "BAT {capacity}%",
+        "format-charging": "BAT {capacity}%+",
         "tooltip-format": "{timeTo}\n{power:.1f}W"
     },
     "group/clock-notifications": {
