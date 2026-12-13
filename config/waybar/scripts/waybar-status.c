@@ -21,9 +21,13 @@ typedef int (*sd_bus_message_handler_t)(sd_bus_message *, void *, sd_bus_error *
 
 int sd_bus_open_user(sd_bus **ret);
 sd_bus *sd_bus_unref(sd_bus *bus);
+int sd_bus_is_open(sd_bus *bus);
+int sd_bus_set_method_call_timeout(sd_bus *bus, uint64_t usec);
 int sd_bus_call_method(sd_bus *bus, const char *destination, const char *path,
                        const char *interface, const char *member, sd_bus_error *error,
                        sd_bus_message **reply, const char *types, ...);
+int sd_bus_message_read_basic(sd_bus_message *message, char type, void *ret);
+sd_bus_message *sd_bus_message_unref(sd_bus_message *message);
 int sd_bus_add_match(sd_bus *bus, sd_bus_slot **slot, const char *match,
                      sd_bus_message_handler_t callback, void *userdata);
 int sd_bus_get_property_trivial(sd_bus *bus, const char *destination, const char *path,
@@ -32,6 +36,70 @@ int sd_bus_get_property_trivial(sd_bus *bus, const char *destination, const char
 int sd_bus_process(sd_bus *bus, sd_bus_message **ret);
 int sd_bus_wait(sd_bus *bus, uint64_t timeout_us);
 #endif
+
+static void json_escape(const char *text)
+{
+    for (const unsigned char *p = (const unsigned char *)text; *p; ++p) {
+        if (*p < 0x20)
+            printf("\\u%04x", (unsigned)*p);
+        else {
+            if (*p == '"' || *p == '\\')
+                putchar('\\');
+            putchar(*p);
+        }
+    }
+}
+
+static int watch_fcitx(sd_bus *bus)
+{
+    int result = sd_bus_set_method_call_timeout(bus, 1000000);
+    if (result < 0)
+        return result;
+
+    char *previous = NULL;
+    const struct timespec interval = {.tv_nsec = 250000000};
+    while (sd_bus_is_open(bus) > 0) {
+        sd_bus_message *reply = NULL;
+        const char *name = "";
+        const char *value;
+        if (sd_bus_call_method(bus, "org.fcitx.Fcitx5", "/controller", "org.fcitx.Fcitx.Controller1",
+                               "CurrentInputMethod", NULL, &reply, "") >= 0 &&
+            sd_bus_message_read_basic(reply, 's', &value) > 0)
+            name = value;
+
+        if (!previous || strcmp(previous, name) != 0) {
+            free(previous);
+            previous = strdup(name);
+            if (!previous) {
+                sd_bus_message_unref(reply);
+                return -ENOMEM;
+            }
+
+            const char *label = name;
+            if (strcmp(name, "mozc") == 0)
+                label = "JP";
+            else if (strncmp(name, "keyboard-", 9) == 0)
+                label = "EN";
+            else if (!*name)
+                label = "?";
+
+            fputs("{\"text\":\"", stdout);
+            json_escape(label);
+            fputs("\",\"tooltip\":\"Fcitx5: ", stdout);
+            json_escape(*name ? name : "Unable to get status");
+            puts("\"}");
+            if (fflush(stdout) == EOF) {
+                sd_bus_message_unref(reply);
+                free(previous);
+                return -EIO;
+            }
+        }
+        sd_bus_message_unref(reply);
+        nanosleep(&interval, NULL);
+    }
+    free(previous);
+    return -ENOTCONN;
+}
 
 #define SYSTEMD "org.freedesktop.systemd1"
 #define MANAGER_PATH "/org/freedesktop/systemd1"
@@ -148,14 +216,15 @@ int main(int argc, char **argv)
 {
     if (argc == 2 && strcmp(argv[1], "--check") == 0)
         return EXIT_SUCCESS;
+    bool fcitx = argc == 2 && strcmp(argv[1], "fcitx") == 0;
     bool recording = argc == 2 && strcmp(argv[1], "recording") == 0;
-    if (!recording)
+    if (!fcitx && !recording)
         return EXIT_FAILURE;
 
     sd_bus *bus = NULL;
     int result = sd_bus_open_user(&bus);
     if (result >= 0) {
-        result = watch_recording(bus);
+        result = fcitx ? watch_fcitx(bus) : watch_recording(bus);
         sd_bus_unref(bus);
     }
     if (result < 0)
