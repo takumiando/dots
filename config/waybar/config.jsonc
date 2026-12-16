@@ -96,6 +96,7 @@
         "format-muted": "VOL muted",
         "scroll-step": 5,
         "max-volume": 100,
+        "on-click-middle": "ghostty --class=com.mitchellh.ghostty.wiremix --title=wiremix --quit-after-last-window-closed=true -e wiremix",
         "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
     },
     "pulseaudio#microphone": {
