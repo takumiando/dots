@@ -176,7 +176,9 @@ button:hover {
     background-color: @background;
 }
 
-#battery.critical {
+#battery.critical,
+#cpu.critical,
+#memory.critical {
     color: @accent;
 }
 
@@ -201,15 +203,6 @@ button:hover {
 
 label:focus {
     background-color: @background;
-}
-
-#cpu {
-    background-color: #2ecc71;
-    color: #000000;
-}
-
-#memory {
-    background-color: #9b59b6;
 }
 
 #disk {
