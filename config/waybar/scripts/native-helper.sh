@@ -1,7 +1,7 @@
 # shellcheck shell=sh
 # These functions run in subshells so builds cannot change the caller's state.
 build_native_helper() (
-    source_file=$1
+    source_file=$(realpath -- "$1") || exit 1
     shift
     compiler=$(command -v cc) || exit 1
     compiler=$(realpath "$compiler") || exit 1
