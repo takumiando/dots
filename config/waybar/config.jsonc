@@ -23,7 +23,6 @@
     },
     "sway/scratchpad": {
         "format": "*",
-        "show-empty": false,
         "tooltip-format": "{app}: {title}",
         "on-click": "swaymsg scratchpad show"
     },
@@ -113,7 +112,6 @@
         "format": "VOL {volume}%",
         "format-muted": "VOL muted",
         "scroll-step": 5,
-        "max-volume": 100,
         "on-click-middle": "ghostty --class=com.mitchellh.ghostty.wiremix --title=wiremix --quit-after-last-window-closed=true -e wiremix",
         "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
     },
@@ -125,29 +123,20 @@
         "format-source-muted": "MIC muted",
         "tooltip-format": "{source_desc}",
         "scroll-step": 5,
-        "max-volume": 100,
         "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"
     },
     "pulseaudio/slider#output": {
-        "target": "sink",
-        "min": 0,
-        "max": 100,
-        "orientation": "horizontal",
         "zero-on-mute": false,
         "unmute-on-volume-change": false
     },
     "pulseaudio/slider#input": {
         "target": "source",
-        "min": 0,
-        "max": 100,
-        "orientation": "horizontal",
         "zero-on-mute": false,
         "unmute-on-volume-change": false
     },
     "battery": {
         "interval": 5,
         "states": {
-            "warning": 30,
             "critical": 20
         },
         "format": "BAT {capacity}%",
@@ -159,8 +148,6 @@
         "modules": ["clock", "custom/notifications"]
     },
     "clock": {
-        "interval": 1,
-        "format": "{:%H:%M}",
         "tooltip": false,
         "on-click": "swaync-client --toggle-panel --skip-wait",
         "on-click-right": "sh \"$HOME/.config/waybar/scripts/calendar.sh\""
