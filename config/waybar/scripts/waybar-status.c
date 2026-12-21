@@ -103,10 +103,16 @@ static int watch_fcitx(sd_bus *bus)
 
 #define SYSTEMD "org.freedesktop.systemd1"
 #define MANAGER_PATH "/org/freedesktop/systemd1"
+#define UNIT_NAME "sway-record.service"
 #define UNIT_PATH MANAGER_PATH "/unit/sway_2drecord_2eservice"
 
 static bool recording_start_time(sd_bus *bus, uint64_t ticks_per_second, uint64_t *started)
 {
+    // Reading MainPID on an unloaded unit triggers UnitNew and UnitRemoved again.
+    if (sd_bus_call_method(bus, SYSTEMD, MANAGER_PATH, SYSTEMD ".Manager",
+                           "GetUnit", NULL, NULL, "s", UNIT_NAME) < 0)
+        return false;
+
     uint32_t pid;
     if (sd_bus_get_property_trivial(bus, SYSTEMD, UNIT_PATH, SYSTEMD ".Service",
                                     "MainPID", NULL, 'u', &pid) < 0 || !pid)
@@ -161,7 +167,7 @@ static int watch_recording(sd_bus *bus)
     if (result < 0)
         return result;
     result = sd_bus_add_match(bus, NULL, "type='signal',sender='" SYSTEMD "',path='" MANAGER_PATH
-                              "',interface='" SYSTEMD ".Manager',arg0='sway-record.service'",
+                              "',interface='" SYSTEMD ".Manager',arg0='" UNIT_NAME "'",
                               recording_changed, &dirty);
     if (result < 0)
         return result;
