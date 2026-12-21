@@ -15,8 +15,7 @@ shadows_on_csd enable
 exec_always waypaper --restore
 
 seat * xcursor_theme Adwaita 32
-tiling_drag enable
-floating_modifier $mod normal
+floating_modifier $mod
 
 input "type:touchpad" {
     events disabled
@@ -33,8 +32,7 @@ titlebar_border_thickness 0
 
 # Terminal tools opened from Waybar.
 for_window [app_id="^com[.]mitchellh[.]ghostty[.](htop|wifitui|bluetui|wiremix)$"] floating enable, move position center
-for_window [title="^Waypaper$"] floating enable, move position center
-for_window [title="^nwg-displays$"] floating enable, move position center
+for_window [title="^(Waypaper|nwg-displays)$"] floating enable, move position center
 
 # Complete initialization of the keyring unlocked by PAM at login.
 exec gnome-keyring-daemon --start --components=secrets
