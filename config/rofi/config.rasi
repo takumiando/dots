@@ -3,9 +3,7 @@ configuration {
     terminal: "ghostty";
     drun-display-format: "{name}";
     display-drun: ">";
-    show-icons: false;
     click-to-exit: false;
-    disable-history: false;
     matching: "fuzzy";
     sort: true;
     sorting-method: "fzf";
@@ -23,8 +21,6 @@ configuration {
 }
 
 window {
-    location: north;
-    anchor: north;
     width: 50%;
     /* Match Waybar's 30px height to overlap its reserved area. */
     y-offset: -30px;
@@ -41,7 +37,6 @@ entry {
 }
 
 listview {
-    layout: horizontal;
     lines: 8;
     spacing: 16px;
     scrollbar: false;
