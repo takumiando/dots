@@ -19,5 +19,9 @@ test "$(cat "$HOME/.profile")" = keep
 test "$(readlink "$HOME/.config/example")" = "$PWD/config/example"
 
 mv "$HOME/.profile" "$HOME/backup"
+mkdir "config/my app"
+touch "config/my app/file name" "home/my profile"
 ./install >/dev/null
 test "$(readlink "$HOME/.profile")" = "$PWD/home/profile"
+test "$(readlink "$HOME/.config/my app/file name")" = "$PWD/config/my app/file name"
+test "$(readlink "$HOME/.my profile")" = "$PWD/home/my profile"

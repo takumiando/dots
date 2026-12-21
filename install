@@ -16,9 +16,9 @@ do
     fi
 done
 
+find -- */ -type f -exec sh -c '
 status=0
-for conf in $(exec find -- */ -type f)
-do
+for conf do
     case "$conf" in
         img/*) continue ;;
         home/*) target="$HOME/.${conf##*/}" ;;
@@ -35,3 +35,4 @@ do
     fi || status=1
 done
 exit "$status"
+' sh {} +
