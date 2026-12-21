@@ -1,5 +1,4 @@
 {
-    "include": "../sway/theme.waybar.json",
     "layer": "top",
     "height": 30,
     "spacing": 4,
