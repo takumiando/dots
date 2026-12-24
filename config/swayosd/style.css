@@ -2,27 +2,37 @@
 
 window#osd {
     margin-bottom: 10px;
+    min-width: 251px;
     background: @background;
     color: @foreground;
     border: none;
     border-radius: 0;
     box-shadow: none;
-    font-family: "JetBrainsMono Nerd Font Mono", sans-serif;
-    font-size: 13px;
 }
 
 window#osd #container {
     margin: 16px;
 }
 
-window#osd image,
-window#osd label {
+window#osd image {
+    transform: scale(0.5);
     color: @foreground;
+}
+
+window#osd label {
+    font: 13px "JetBrainsMono Nerd Font Mono", sans-serif;
+    color: @foreground;
+}
+
+/* Equal side columns keep the progress bar centered. */
+window#osd image,
+window#osd progressbar + label {
+    min-width: 42px;
 }
 
 window#osd progressbar,
 window#osd segmentedprogress {
-    min-height: 6px;
+    min-height: 4px;
     background: transparent;
     border: none;
     border-radius: 0;
@@ -30,7 +40,7 @@ window#osd segmentedprogress {
 
 window#osd trough,
 window#osd segment {
-    min-height: 6px;
+    min-height: 4px;
     background: alpha(@foreground, 0.25);
     border: none;
     border-radius: 0;
@@ -38,7 +48,8 @@ window#osd segment {
 
 window#osd progress,
 window#osd segment.active {
-    min-height: 6px;
+    min-height: 4px;
+    margin: 0;
     background: @foreground;
     border: none;
     border-radius: 0;
