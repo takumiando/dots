@@ -4,9 +4,11 @@ set -eu
 usage() {
     cat <<'EOF'
 Usage: swaytheme [--no-reload] THEME
+       swaytheme --list
 
 Apply the colors from ~/.config/sway/themes/THEME.toml.
 
+  -l, --list   List themes in their accent colors.
   --no-reload  Write theme files without reloading apps.
   -h, --help   Show this help.
 
@@ -23,6 +25,12 @@ EOF
 die() {
     printf '%s\n' "$1" >&2
     exit 1
+}
+
+valid_theme_name() {
+    case "$1" in
+        ''|[!a-zA-Z0-9]*|*[!a-zA-Z0-9_-]*) return 1 ;;
+    esac
 }
 
 read_palette() {
@@ -48,6 +56,23 @@ read_palette() {
     IFS="$(printf '\t')" read -r accent background foreground on_accent inactive_background inactive_foreground <<EOF
 $palette
 EOF
+}
+
+rgb() {
+    color=$((0x${1#\#}))
+    printf '%d;%d;%d' "$((color >> 16))" "$((color >> 8 & 255))" "$((color & 255))"
+}
+
+list_themes() {
+    for theme_file in "$sway_dir"/themes/*.toml; do
+        [ -f "$theme_file" ] || continue
+        theme=${theme_file##*/}
+        theme=${theme%.toml}
+        valid_theme_name "$theme" || continue
+        read_palette
+        printf '\033[48;2;%sm\033[38;2;%sm%s\033[0m\n' \
+            "$(rgb "$accent")" "$(rgb "$on_accent")" "$theme"
+    done
 }
 
 write_color() {
@@ -180,9 +205,15 @@ reload_apps() {
     fi
 }
 
+sway_dir=${XDG_CONFIG_HOME:-"$HOME/.config"}/sway
 reload=1
 case "${1-}" in
     -h|--help) usage; exit 0 ;;
+    -l|--list)
+        [ "$#" -eq 1 ] || { usage >&2; exit 2; }
+        list_themes
+        exit 0
+        ;;
     --no-reload) reload=0; shift ;;
 esac
 if [ "$#" -ne 1 ]; then
@@ -191,14 +222,11 @@ if [ "$#" -ne 1 ]; then
 fi
 
 theme=$1
-case "$theme" in
-    ''|[!a-zA-Z0-9]*|*[!a-zA-Z0-9_-]*)
-        printf 'Invalid theme name: %s\n' "$theme" >&2
-        exit 2
-        ;;
-esac
+if ! valid_theme_name "$theme"; then
+    printf 'Invalid theme name: %s\n' "$theme" >&2
+    exit 2
+fi
 
-sway_dir=${XDG_CONFIG_HOME:-"$HOME/.config"}/sway
 theme_file=$sway_dir/themes/$theme.toml
 [ -f "$theme_file" ] || die "Theme not found: $theme_file"
 
