@@ -5,26 +5,18 @@ usage() {
     cat <<'EOF'
 Usage: swaytheme [--no-reload] THEME
 
-Read ~/.config/sway/themes/THEME.toml and apply its colors to Sway window
-titles, Waybar, wifitui, bluetui, Rofi, SwayNC notifications/control center,
-SwayOSD, and Hyprlock.
+Apply the colors from ~/.config/sway/themes/THEME.toml.
 
-Theme colors (#RRGGBB):
-  accent                required
-  background            default: #000000
-  foreground            default: #ffffff
-  on_accent             default: #000000
-  inactive_background   default: background
-  inactive_foreground   default: foreground
-Requires Go yq (nixpkgs#yq-go), jq, and flock (util-linux).
---no-reload writes the color definitions without contacting running apps.
-Generated files: ~/.config/sway/theme.{conf,css,rasi,hyprlock}
-                 ~/.config/sway/theme.{waybar.json,wifitui.toml,bluetui.ghostty}
-Waybar reloads its configuration and CSS immediately after applying the theme.
-SwayNC reloads its notification and control center colors immediately when running.
-SwayOSD restarts its user service to apply its background/foreground colors.
-Rofi and the Waybar launchers for wifitui and bluetui read the theme on each launch.
-Hyprlock reads the saved theme at the next lock.
+  --no-reload  Write theme files without reloading apps.
+  -h, --help   Show this help.
+
+TOML key ("#RRGGBB")   Default
+  accent               (required)
+  background           #000000
+  foreground           #ffffff
+  on_accent            #000000
+  inactive_background  background
+  inactive_foreground  foreground
 EOF
 }
 
