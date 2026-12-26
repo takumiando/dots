@@ -87,18 +87,21 @@ button:hover,
 }
 
 switch {
-    background: @inactive_background;
-    border: 1px solid @inactive_foreground;
+    background: @foreground;
+    border: none;
 }
 
 switch slider {
-    background: @inactive_foreground;
+    background: @background;
     border: none;
     min-width: 16px;
     min-height: 16px;
 }
 
-switch:checked,
+switch:checked {
+    background: @accent;
+}
+
 progressbar progress {
     background: @accent;
     border-color: @accent;
