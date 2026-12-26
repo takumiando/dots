@@ -50,7 +50,9 @@ bindsym --no-repeat $mod+Shift+q kill
 bindsym $mod+f fullscreen toggle
 bindsym $mod+Shift+space floating toggle
 bindsym $mod+Shift+minus move scratchpad
+bindsym $mod+Shift+s move scratchpad
 bindsym $mod+minus scratchpad show
+bindsym $mod+s scratchpad show
 bindsym $mod+Shift+c exec swaymsg reload && pkill -USR2 -u "$(id -u)" -x 'waybar|\.waybar-wrapped'
 bindsym $mod+Shift+e exec sh "$HOME/.config/sway/session-menu.sh"
 
