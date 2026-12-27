@@ -107,17 +107,17 @@ button:hover {
     margin-left: 0;
 }
 
-#clock {
+#custom-clock {
     background-color: @background;
-    padding-left: 10px;
+    color: @foreground;
+    padding: 0 10px;
 }
 
-#clock-notifications > widget:last-child > .module,
 #custom-recording {
     padding-right: 10px;
 }
 
-#custom-notifications,
+#custom-clock.notification,
 #custom-recording,
 #scratchpad {
     color: @accent;

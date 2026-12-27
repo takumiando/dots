@@ -13,7 +13,7 @@
         "bluetooth",
         "group/audio",
         "battery",
-        "group/clock-notifications"
+        "custom/clock"
     ],
     "sway/workspaces": {
         "format": "{index}",
@@ -142,27 +142,11 @@
         "format-charging": "BAT {capacity}%+",
         "tooltip-format": "{timeTo}\n{power:.1f}W"
     },
-    "group/clock-notifications": {
-        "orientation": "horizontal",
-        "modules": ["clock", "custom/notifications"]
-    },
-    "clock": {
-        "tooltip": false,
-        "on-click": "swaync-client --toggle-panel --skip-wait",
-        "on-click-right": "sh \"$HOME/.config/waybar/scripts/calendar.sh\""
-    },
-    "custom/notifications": {
-        "exec": "swaync-client --subscribe-waybar",
+    "custom/clock": {
+        "exec": "exec bash \"$HOME/.config/waybar/scripts/clock.sh\"",
         "return-type": "json",
         "restart-interval": 1,
-        "format": "{icon}",
-        "format-icons": {
-            "default": "",
-            "notification": "*",
-            "dnd-notification": "*",
-            "inhibited-notification": "*",
-            "dnd-inhibited-notification": "*"
-        },
+        "tooltip": false,
         "on-click": "swaync-client --toggle-panel --skip-wait",
         "on-click-right": "sh \"$HOME/.config/waybar/scripts/calendar.sh\""
     }
