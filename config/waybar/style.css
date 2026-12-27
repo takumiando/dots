@@ -72,6 +72,8 @@ button:hover {
     background-color: @background;
     background-image: none;
     box-shadow: none;
+    text-shadow: none;
+    transition: none;
     color: @foreground;
 }
 
