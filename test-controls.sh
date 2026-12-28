@@ -19,6 +19,17 @@ cat > "$tmp/nmcli" <<'MOCK'
 [ -z "${WIRED:-}" ] || exit 1
 printf ':42:Other\n*:77:%s\037\n' "${SSID:-SC}"
 MOCK
+cat > "$tmp/brightnessctl" <<'MOCK'
+#!/bin/sh
+[ -z "${NO_BACKLIGHT:-}" ] || exit 1
+case "$*" in
+    '-c backlight -m')         value=90 ;;
+    '-c backlight -m set 5%-') value=85 ;;
+    '-c backlight -m set +5%') value=95 ;;
+    *) exit 1 ;;
+esac
+echo "panel,backlight,$value,$value%,100"
+MOCK
 cat > "$tmp/busctl" <<'MOCK'
 #!/bin/sh
 echo '{"data":[{
@@ -46,7 +57,7 @@ menu() {
 }
 
 menu '' 0 > "$tmp/rows"
-grep -Fq 'lines: 4' "$tmp/rows"
+grep -Fq 'lines: 5' "$tmp/rows"
 grep -Fxq 'Wi-Fi info Network' "$tmp/rows"
 grep -Fxq 'SC info Network' "$tmp/rows"
 grep -Fxq '77% info Network' "$tmp/rows"
@@ -61,11 +72,15 @@ grep -Fxq '1 device info Bluetooth' "$tmp/rows"
 grep -Exq '<span size="2pt" background="#ffffff"> {30}<span background_alpha="25%"> {30}</span></span> info Volume-bar' "$tmp/rows"
 grep -Fxq '50% info Volume-mute' "$tmp/rows"
 grep -Fxq 'muted info Mic-mute' "$tmp/rows"
+grep -Fxq '90% info Brightness' "$tmp/rows"
 WIRED=1 menu '' 0 > "$tmp/wired"
-grep -Fq 'lines: 4' "$tmp/wired"
+grep -Fq 'lines: 5' "$tmp/wired"
 grep -Fxq 'Ethernet info Network' "$tmp/wired"
 grep -Fxq '192.0.2.1 info Network' "$tmp/wired"
 if grep -Eq 'wlan0|SC' "$tmp/wired"; then exit 1; fi
+WIRED=1 NO_BACKLIGHT=1 menu '' 0 > "$tmp/desktop"
+grep -Fq 'lines: 4' "$tmp/desktop"
+if grep -q Brightness "$tmp/desktop"; then exit 1; fi
 OFFLINE=1 menu '' 0 | grep -Fxq 'offline info Network'
 menu Volume 1 2>&1 | grep -q -- '-e wiremix --tab output$'
 menu Mic 1 2>&1 | grep -q -- '-e wiremix --tab input$'
@@ -75,3 +90,5 @@ menu Volume-mute 1 | grep -Fxq 'set-mute @DEFAULT_AUDIO_SINK@ toggle'
 menu Mic-bar 1 | grep -Fxq 'set-volume @DEFAULT_AUDIO_SOURCE@ 5%-'
 menu Mic-bar 11 | grep -Fxq 'set-volume @DEFAULT_AUDIO_SOURCE@ 5%+ -l 1.0'
 menu Mic-mute 1 | grep -Fxq 'set-mute @DEFAULT_AUDIO_SOURCE@ toggle'
+menu Brightness-bar 1 | grep -Fxq '85% info Brightness'
+menu Brightness-bar 11 | grep -Fxq '95% info Brightness'

@@ -120,9 +120,21 @@ audio() {
     meter "$1" "$status" "$1-mute"
 }
 
+brightness() {
+    case "$action" in
+        1:Brightness-bar|10:Brightness-bar) set -- set 5%- ;;
+        11:Brightness-bar) set -- set +5% ;;
+    esac
+    brightnessctl -c backlight -m "$@" 2>/dev/null | awk -F, '
+        $2 == "backlight" && $5 > 0 { printf "%d %s", int($3 * 60 / $5 + 0.5), $4; exit }
+    '
+}
+
+backlight=$(brightness)
 foreground=$(sed -n 's/^ *foreground: \(#[0-9a-fA-F]*\);/\1/p' "$theme.rasi")
 printf '\000markup-rows\037true\n\000no-custom\037true\n\000keep-selection\037true\n\000use-hot-keys\037true\n'
 lines=4
+[ -z "$backlight" ] || lines=$((lines + 1))
 printf '\000theme\037listview { lines: %d; }\n' "$lines"
 
 network
@@ -131,3 +143,6 @@ cell "$(bluetooth)" Bluetooth
 cell '' Bluetooth
 audio Volume "$sink"
 audio Mic "$source"
+if [ -n "$backlight" ]; then
+    meter Brightness "$backlight" Brightness
+fi
