@@ -56,8 +56,8 @@
         "states": {
             "critical": 20
         },
-        "format": "BAT {capacity}%",
-        "format-charging": "BAT {capacity}%+",
+        "format": "{capacity}%",
+        "format-charging": "{capacity}%+",
         "tooltip-format": "{timeTo}\n{power:.1f}W"
     },
     "custom/clock": {
