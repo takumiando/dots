@@ -80,12 +80,12 @@ case "$action" in
     1:System)    launch htop -e htop ;;
     1:Volume)    launch wiremix -e wiremix --tab output ;;
     1:Mic)       launch wiremix -e wiremix --tab input ;;
-    1:Volume-mute) wpctl set-mute "$sink" toggle ;;
-    1:Mic-mute)    wpctl set-mute "$source" toggle ;;
-    1:Volume-bar|10:Volume-bar) wpctl set-volume "$sink" 5%- ;;
-    1:Mic-bar|10:Mic-bar)       wpctl set-volume "$source" 5%- ;;
-    11:Volume-bar) wpctl set-volume "$sink" 5%+ -l 1.0 ;;
-    11:Mic-bar)    wpctl set-volume "$source" 5%+ -l 1.0 ;;
+    1:Volume-mute) swayosd-client --output-volume mute-toggle ;;
+    1:Mic-mute)    swayosd-client --input-volume mute-toggle ;;
+    1:Volume-bar|10:Volume-bar) swayosd-client --output-volume=-5 ;;
+    1:Mic-bar|10:Mic-bar)       swayosd-client --input-volume=-5 ;;
+    11:Volume-bar) swayosd-client --output-volume +5 ;;
+    11:Mic-bar)    swayosd-client --input-volume +5 ;;
 esac
 
 cell() {

@@ -43,8 +43,12 @@ cat > "$tmp/wpctl" <<'MOCK'
 case "$*" in
     'get-volume @DEFAULT_AUDIO_SINK@') echo 'Volume: 0.50' ;;
     'get-volume @DEFAULT_AUDIO_SOURCE@') echo 'Volume: 0.88 [MUTED]' ;;
-    *) echo "$*" ;;
+    *) exit 1 ;;
 esac
+MOCK
+cat > "$tmp/swayosd-client" <<'MOCK'
+#!/bin/sh
+echo "$*" >> "$XDG_CONFIG_HOME/osd"
 MOCK
 cat > "$tmp/ghostty" <<'MOCK'
 #!/bin/sh
@@ -93,17 +97,26 @@ OFFLINE=1 menu '' 0 | grep -Fxq 'offline info Network'
 menu System 1 2>&1 | grep -q -- '-e htop$'
 menu Volume 1 2>&1 | grep -q -- '-e wiremix --tab output$'
 menu Mic 1 2>&1 | grep -q -- '-e wiremix --tab input$'
-menu Volume-bar 1 | grep -Fxq 'set-volume @DEFAULT_AUDIO_SINK@ 5%-'
-menu Volume-bar 11 | grep -Fxq 'set-volume @DEFAULT_AUDIO_SINK@ 5%+ -l 1.0'
-menu Volume-mute 1 | grep -Fxq 'set-mute @DEFAULT_AUDIO_SINK@ toggle'
-menu Mic-bar 1 | grep -Fxq 'set-volume @DEFAULT_AUDIO_SOURCE@ 5%-'
-menu Mic-bar 11 | grep -Fxq 'set-volume @DEFAULT_AUDIO_SOURCE@ 5%+ -l 1.0'
-menu Mic-mute 1 | grep -Fxq 'set-mute @DEFAULT_AUDIO_SOURCE@ toggle'
+jq -e '.network."on-click-right" == "swayosd-client --output-volume mute-toggle"' config/waybar/config.jsonc >/dev/null
+menu Volume-bar 1 >/dev/null
+menu Volume-bar 11 >/dev/null
+menu Volume-mute 1 >/dev/null
+menu Mic-bar 1 >/dev/null
+menu Mic-bar 11 >/dev/null
+menu Mic-mute 1 >/dev/null
 menu Brightness-bar 1 | grep -Fxq '85% info Brightness'
 menu Brightness-bar 11 | grep -Fxq '95% info Brightness'
 # A background refresh must never activate the selected control.
 menu Volume-bar 12 > "$tmp/refresh"
 cmp "$tmp/rows" "$tmp/refresh"
+diff -u - "$tmp/osd" <<'EOF'
+--output-volume=-5
+--output-volume +5
+--output-volume mute-toggle
+--input-volume=-5
+--input-volume +5
+--input-volume mute-toggle
+EOF
 
 # Exercise panel switching without signalling the user's Rofi or SwayNC.
 . ./config/waybar/scripts/panels.sh

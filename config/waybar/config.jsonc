@@ -49,7 +49,7 @@
         "tooltip": false,
         "on-click": "sh \"$HOME/.config/waybar/scripts/controls.sh\"",
         "on-click-middle": "ghostty --class=com.mitchellh.ghostty.wiremix --title=wiremix --quit-after-last-window-closed=true -e wiremix",
-        "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+        "on-click-right": "swayosd-client --output-volume mute-toggle"
     },
     "battery": {
         "interval": 5,
