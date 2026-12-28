@@ -1,0 +1,133 @@
+#!/bin/sh
+set -eu
+
+if [ "${1:-}" != "--menu" ]; then
+    pidfile="${XDG_RUNTIME_DIR:?}/waybar-controls.pid"
+    if [ -f "$pidfile" ] && pkill -INT -L -F "$pidfile" 2>/dev/null; then
+        exit 0
+    fi
+
+    export WAYBAR_CONTROLS_MODE="controls:sh \"$0\" --menu"
+    set -- -show controls -modes "$WAYBAR_CONTROLS_MODE" -kb-custom-2 Right,MouseSecondary
+    exec rofi -pid "$pidfile" "$@" \
+        -click-to-exit -hover-select -me-select-entry '' -me-accept-entry MousePrimary \
+        -kb-move-char-back '' -kb-move-char-forward '' -ml-row-up '' -ml-row-down '' \
+        -kb-cancel Escape,Control+g,Control+bracketleft \
+        -kb-custom-1 Left -theme-str '
+        * { font: "JetBrainsMono Nerd Font Mono 13px"; }
+        window {
+            location: northeast; anchor: northeast; y-offset: 0px;
+            width: calc(37ch + 64px); padding: 16px 32px; children: [listview];
+        }
+        listview { layout: vertical; flow: horizontal; columns: 3; margin: 0px -11ch 0px 0px; spacing: 0px; }
+        element { padding: 12px 0px; }
+        element selected { text-color: @foreground; }
+        element-text { vertical-align: 0.5; }
+    '
+fi
+
+launch() {
+    app=$1
+    shift
+    ghostty --class="com.mitchellh.ghostty.$app" --title="$app" \
+        --quit-after-last-window-closed=true "$@" >/dev/null &
+    exit 0
+}
+
+theme=${XDG_CONFIG_HOME:-"$HOME/.config"}/sway/theme
+sink=@DEFAULT_AUDIO_SINK@
+source=@DEFAULT_AUDIO_SOURCE@
+action=${ROFI_RETV:-0}:${ROFI_INFO:-}
+case "$action" in
+    1:Network)   launch wifitui -e wifitui --theme="$theme.wifitui.toml" ;;
+    1:Bluetooth) launch bluetui --config-file="$theme.bluetui.ghostty" -e bluetui ;;
+    1:Volume)    launch wiremix -e wiremix --tab output ;;
+    1:Mic)       launch wiremix -e wiremix --tab input ;;
+    1:Volume-mute) wpctl set-mute "$sink" toggle ;;
+    1:Mic-mute)    wpctl set-mute "$source" toggle ;;
+    1:Volume-bar|10:Volume-bar) wpctl set-volume "$sink" 5%- ;;
+    1:Mic-bar|10:Mic-bar)       wpctl set-volume "$source" 5%- ;;
+    11:Volume-bar) wpctl set-volume "$sink" 5%+ -l 1.0 ;;
+    11:Mic-bar)    wpctl set-volume "$source" 5%+ -l 1.0 ;;
+esac
+
+cell() {
+    printf '%s\000info\037%s\n' "${1:- }" "$2"
+}
+
+# Flow ASCII text across the two adjacent 16ch cells.
+wide_value() {
+    prefix=$(printf '%.16s' "$1")
+    cell "$prefix" "$2"
+    cell "${1#"$prefix"}" "$2"
+}
+
+network() {
+    dev=$({ ip -j route show default; ip -j -6 route show default; } |
+        jq -rs 'map(min_by(.metric // 0)) | .[0].dev // .[1].dev // empty')
+    addr=offline
+    if [ -n "$dev" ]; then
+        wifi=$(nmcli -e no -g IN-USE,SIGNAL,SSID device wifi list ifname "$dev" --rescan no 2>/dev/null |
+            sed -n 's/^\*://p' | LC_ALL=C tr -d '[:cntrl:]')
+        if [ -n "$wifi" ]; then
+            # Keep 2ch clear before the signal in the next 16ch cell.
+            ssid=${wifi#*:}
+            if [ "$(printf '%s' "$ssid" | wc -L)" -gt 14 ]; then
+                ssid="$(printf '%s' "$ssid" | fold -w 13 | head -n 1)…"
+            fi
+            cell Wi-Fi Network
+            cell "$(printf '%s' "$ssid" | jq -Rr @html)" Network
+            cell "${wifi%%:*}%" Network
+            return
+        fi
+        addr=$(ip -j address show dev "$dev" scope global |
+            jq -r '[.[].addr_info[] | select(.local)] | sort_by(.family) | .[0].local // "offline"')
+    fi
+    if [ "$addr" = offline ]; then
+        cell Network Network
+    else
+        cell Ethernet Network
+    fi
+    wide_value "$addr" Network
+}
+
+bluetooth() {
+    busctl --system --json=short call org.bluez / org.freedesktop.DBus.ObjectManager GetManagedObjects 2>/dev/null |
+        jq -r '.data[0] | if any(.[]; .["org.bluez.Adapter1"].Powered.data) then
+            [.[] | select(.["org.bluez.Device1"].Connected.data)] | length |
+            if . == 1 then "1 device" else "\(.) devices" end
+        else "off" end'
+}
+
+meter() {
+    cell "$1" "$1"
+    # At 2pt, 60 spaces give a continuous 120 × 4px track in JetBrains Mono.
+    status=${2:-"0 n/a"}
+    level=${status% *}
+    [ "$level" -le 60 ] || level=60
+    bar=$(printf '<span size="2pt" background="%s">%*s<span background_alpha="25%%">%*s</span></span>' \
+        "$foreground" "$level" "" "$((60 - level))" "")
+    cell "$bar" "$1-bar"
+    cell "${status#* }" "$3"
+}
+
+audio() {
+    status=$(LC_ALL=C wpctl get-volume "$2" 2>/dev/null | awk '
+        /^Volume:/ {
+            printf "%d %s", int($2 * 60 + 0.5), /MUTED/ ? "muted" : sprintf("%.0f%%", $2 * 100)
+        }
+    ')
+    meter "$1" "$status" "$1-mute"
+}
+
+foreground=$(sed -n 's/^ *foreground: \(#[0-9a-fA-F]*\);/\1/p' "$theme.rasi")
+printf '\000markup-rows\037true\n\000no-custom\037true\n\000keep-selection\037true\n\000use-hot-keys\037true\n'
+lines=4
+printf '\000theme\037listview { lines: %d; }\n' "$lines"
+
+network
+cell Bluetooth Bluetooth
+cell "$(bluetooth)" Bluetooth
+cell '' Bluetooth
+audio Volume "$sink"
+audio Mic "$source"
