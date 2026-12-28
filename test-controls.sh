@@ -92,3 +92,6 @@ menu Mic-bar 11 | grep -Fxq 'set-volume @DEFAULT_AUDIO_SOURCE@ 5%+ -l 1.0'
 menu Mic-mute 1 | grep -Fxq 'set-mute @DEFAULT_AUDIO_SOURCE@ toggle'
 menu Brightness-bar 1 | grep -Fxq '85% info Brightness'
 menu Brightness-bar 11 | grep -Fxq '95% info Brightness'
+# A background refresh must never activate the selected control.
+menu Volume-bar 12 > "$tmp/refresh"
+cmp "$tmp/rows" "$tmp/refresh"

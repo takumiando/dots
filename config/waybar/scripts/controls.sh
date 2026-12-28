@@ -1,6 +1,32 @@
 #!/bin/sh
 set -eu
 
+build_controls_plugin() (
+    dir=$(dirname "$(realpath "$0")")
+    # shellcheck source=config/waybar/scripts/native-helper.sh
+    . "$dir/native-helper.sh"
+    if flags=$(pkg-config --cflags rofi gio-2.0 cairo 2>/dev/null); then
+        # shellcheck disable=SC2086
+        set -- $flags
+    else
+        # NixOS keeps Rofi's headers with the binary, GLib and Cairo in dev outputs.
+        rofi=$(realpath "$(command -v rofi)") || exit 1
+        set -- /nix/store/*-glib-*-dev/lib/pkgconfig/glib-2.0.pc
+        [ -f "$1" ] || exit 1
+        glib=${1%/lib/pkgconfig/*}
+        runtime=$(sed -n 's/^prefix=//p' "$1")
+        set -- /nix/store/*-cairo-*-dev/include/cairo/cairo.h
+        set -- -I"${rofi%/bin/*}/include" -I"$glib/include/glib-2.0" \
+            -I"$runtime/lib/glib-2.0/include" -I"${1%/*}"
+    fi
+    plugin=$(build_native_helper "$dir/controls.c" -shared -fPIC "$@") || exit 1
+    mkdir -p "$plugin.d" || exit 1
+    if [ ! -e "$plugin.d/controls.so" ]; then
+        ln -s "$plugin" "$plugin.d/controls.so" || exit 1
+    fi
+    printf '%s.d\n' "$plugin"
+)
+
 if [ "${1:-}" != "--menu" ]; then
     pidfile="${XDG_RUNTIME_DIR:?}/waybar-controls.pid"
     if [ -f "$pidfile" ] && pkill -INT -L -F "$pidfile" 2>/dev/null; then
@@ -8,7 +34,16 @@ if [ "${1:-}" != "--menu" ]; then
     fi
 
     export WAYBAR_CONTROLS_MODE="controls:sh \"$0\" --menu"
-    set -- -show controls -modes "$WAYBAR_CONTROLS_MODE" -kb-custom-2 Right,MouseSecondary
+    if plugin_dir=$(build_controls_plugin); then
+        export ROFI_PLUGIN_PATH="$plugin_dir"
+        panel=$(brightnessctl -c backlight -m 2>/dev/null | cut -d, -f1)
+        if [ -n "$panel" ]; then
+            export WAYBAR_BACKLIGHT="/sys/class/backlight/$panel/brightness"
+        fi
+        set -- -show livecontrols -modes livecontrols -kb-custom-2 Right -me-accept-custom MouseSecondary
+    else
+        set -- -show controls -modes "$WAYBAR_CONTROLS_MODE" -kb-custom-2 Right,MouseSecondary
+    fi
     exec rofi -pid "$pidfile" "$@" \
         -click-to-exit -hover-select -me-select-entry '' -me-accept-entry MousePrimary \
         -kb-move-char-back '' -kb-move-char-forward '' -ml-row-up '' -ml-row-down '' \
