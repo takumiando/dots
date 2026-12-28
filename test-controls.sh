@@ -22,14 +22,11 @@ MOCK
 cat > "$tmp/brightnessctl" <<'MOCK'
 #!/bin/sh
 [ -z "${NO_BACKLIGHT:-}" ] || exit 1
-case "$*" in
-    '-c backlight -m')         value=90 ;;
-    '-c backlight -m set 5%-') value=85 ;;
-    '-c backlight -m set +5%') value=95 ;;
-    *) exit 1 ;;
-esac
+[ "$*" = '-c backlight -m' ] || exit 1
+value=$(cat "$XDG_CONFIG_HOME/brightness")
 echo "panel,backlight,$value,$value%,100"
 MOCK
+echo 90 > "$tmp/brightness"
 cat > "$tmp/busctl" <<'MOCK'
 #!/bin/sh
 echo '{"data":[{
@@ -49,6 +46,10 @@ MOCK
 cat > "$tmp/swayosd-client" <<'MOCK'
 #!/bin/sh
 echo "$*" >> "$XDG_CONFIG_HOME/osd"
+case "$*" in
+    --brightness=-5) echo 85 > "$XDG_CONFIG_HOME/brightness" ;;
+    '--brightness +5') echo 90 > "$XDG_CONFIG_HOME/brightness" ;;
+esac
 MOCK
 cat > "$tmp/ghostty" <<'MOCK'
 #!/bin/sh
@@ -105,7 +106,7 @@ menu Mic-bar 1 >/dev/null
 menu Mic-bar 11 >/dev/null
 menu Mic-mute 1 >/dev/null
 menu Brightness-bar 1 | grep -Fxq '85% info Brightness'
-menu Brightness-bar 11 | grep -Fxq '95% info Brightness'
+menu Brightness-bar 11 | grep -Fxq '90% info Brightness'
 # A background refresh must never activate the selected control.
 menu Volume-bar 12 > "$tmp/refresh"
 cmp "$tmp/rows" "$tmp/refresh"
@@ -116,6 +117,8 @@ diff -u - "$tmp/osd" <<'EOF'
 --input-volume=-5
 --input-volume +5
 --input-volume mute-toggle
+--brightness=-5
+--brightness +5
 EOF
 
 # Exercise panel switching without signalling the user's Rofi or SwayNC.

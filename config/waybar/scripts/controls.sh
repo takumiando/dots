@@ -86,6 +86,8 @@ case "$action" in
     1:Mic-bar|10:Mic-bar)       swayosd-client --input-volume=-5 ;;
     11:Volume-bar) swayosd-client --output-volume +5 ;;
     11:Mic-bar)    swayosd-client --input-volume +5 ;;
+    1:Brightness-bar|10:Brightness-bar) swayosd-client --brightness=-5 ;;
+    11:Brightness-bar) swayosd-client --brightness +5 ;;
 esac
 
 cell() {
@@ -180,11 +182,7 @@ audio() {
 }
 
 brightness() {
-    case "$action" in
-        1:Brightness-bar|10:Brightness-bar) set -- set 5%- ;;
-        11:Brightness-bar) set -- set +5% ;;
-    esac
-    brightnessctl -c backlight -m "$@" 2>/dev/null | awk -F, '
+    brightnessctl -c backlight -m 2>/dev/null | awk -F, '
         $2 == "backlight" && $5 > 0 { printf "%d %s", int($3 * 60 / $5 + 0.5), $4; exit }
     '
 }
