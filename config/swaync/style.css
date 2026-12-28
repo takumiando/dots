@@ -30,7 +30,8 @@
 .control-center {
     border: none;
     margin: 0;
-    padding: 8px;
+    /* 328px of content plus 16px on each side matches the 360px Rofi menu. */
+    padding: 8px 16px;
 }
 
 .control-center-list-placeholder image {
