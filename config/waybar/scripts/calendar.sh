@@ -10,7 +10,7 @@ if [ "${1:-}" != "--month" ]; then
     exec rofi -pid "$pidfile" -show calendar -modes "calendar:sh \"$0\" --month" \
         -click-to-exit -me-select-entry '' -me-accept-entry MousePrimary -theme-str '
         * { font: "JetBrainsMono Nerd Font Mono 13px"; }
-        window { children: [mainbox]; location: northeast; anchor: northeast; width: 48ch; y-offset: 0px; padding: 12px 12px 30px; }
+        window { children: [mainbox]; location: northeast; anchor: northeast; width: 360px; y-offset: 0px; padding: 12px 12px 30px; }
         mainbox { children: [listview, message]; spacing: 10px; }
         listview { layout: vertical; columns: 3; lines: 1; spacing: 0px; }
         element selected { text-color: @foreground; }
