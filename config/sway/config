@@ -1,7 +1,7 @@
 # SwayFX (also uses Sway's config path)
 include /etc/sway/config.d/*
 set $mod Mod4
-set $term ghostty
+set $term env GTK_IM_MODULE=fcitx ghostty
 include theme.conf
 # Display layout saved by nwg-displays.
 include outputs
@@ -38,7 +38,7 @@ for_window [title="^(Waypaper|nwg-displays)$"] floating enable, move position ce
 exec gnome-keyring-daemon --start --components=secrets
 exec waybar
 exec swaync
-exec ghostty --initial-window=false
+exec $term --initial-window=false
 
 bindsym --no-repeat $mod+Return exec $term
 bindsym $mod+d exec rofi -show drun
