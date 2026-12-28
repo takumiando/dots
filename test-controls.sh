@@ -104,3 +104,26 @@ menu Brightness-bar 11 | grep -Fxq '95% info Brightness'
 # A background refresh must never activate the selected control.
 menu Volume-bar 12 > "$tmp/refresh"
 cmp "$tmp/rows" "$tmp/refresh"
+
+# Exercise panel switching without signalling the user's Rofi or SwayNC.
+. ./config/waybar/scripts/panels.sh
+export XDG_RUNTIME_DIR="$tmp"
+pkill() {
+    [ "$*" = "-INT -L -F $tmp/waybar-$open.pid" ] || return 1
+    open=none
+}
+cat > "$tmp/swaync-client" <<'MOCK'
+#!/bin/sh
+echo "$*" >> "$XDG_RUNTIME_DIR/notifications"
+MOCK
+chmod +x "$tmp/swaync-client"
+open=calendar
+select_panel controls
+test "$open" = none
+open=controls
+if select_panel controls; then exit 1; fi
+test "$open" = none
+open=calendar
+select_panel notifications
+test "$open" = none
+test "$(cat "$tmp/notifications")" = "--close-panel --skip-wait"

@@ -28,10 +28,9 @@ build_controls_plugin() (
 )
 
 if [ "${1:-}" != "--menu" ]; then
-    pidfile="${XDG_RUNTIME_DIR:?}/waybar-controls.pid"
-    if [ -f "$pidfile" ] && pkill -INT -L -F "$pidfile" 2>/dev/null; then
-        exit 0
-    fi
+    # shellcheck source=config/waybar/scripts/panels.sh
+    . "$(dirname "$(realpath "$0")")/panels.sh"
+    select_panel controls || exit 0
 
     read -r WAYBAR_CPU_START < /proc/stat
     export WAYBAR_CPU_START
@@ -46,7 +45,7 @@ if [ "${1:-}" != "--menu" ]; then
     else
         set -- -show controls -modes "$WAYBAR_CONTROLS_MODE" -kb-custom-2 Right,MouseSecondary
     fi
-    exec rofi -pid "$pidfile" "$@" \
+    exec rofi -pid "$XDG_RUNTIME_DIR/waybar-controls.pid" "$@" \
         -click-to-exit -hover-select -me-select-entry '' -me-accept-entry MousePrimary \
         -kb-move-char-back '' -kb-move-char-forward '' -ml-row-up '' -ml-row-down '' \
         -kb-cancel Escape,Control+g,Control+bracketleft \

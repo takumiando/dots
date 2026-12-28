@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+# shellcheck source=config/waybar/scripts/panels.sh
+. "$(dirname "$(realpath "$0")")/panels.sh"
+
 show_clock() {
     printf '{"text":"%(%H:%M)T","class":"%s"}\n' -1 "$clock_class"
 }
@@ -10,16 +13,20 @@ show_clock
 while :; do
     while :; do
         # Wake for a notification change or when the next minute starts.
-        if IFS= read -r -t "$((60 - EPOCHSECONDS % 60))" status; then
-            case "$status" in
-                *notification) clock_class=notification ;;
-                *)             clock_class=none ;;
-            esac
+        if read -r -t "$((60 - EPOCHSECONDS % 60))" visible count; then
+            if [ "$visible" = true ]; then
+                select_panel notifications
+            fi
+            if [ "$count" -gt 0 ]; then
+                clock_class=notification
+            else
+                clock_class=none
+            fi
         elif (( $? <= 128 )); then
             break
         fi
         show_clock
-    done < <(swaync-client --subscribe-waybar | jq --unbuffered -r '.alt // empty')
+    done < <(swaync-client --subscribe | jq --unbuffered -r '[.visible, .count] | @tsv')
 
     # Keep showing the time while SwayNC reconnects.
     clock_class=none

@@ -2,12 +2,11 @@
 set -eu
 
 if [ "${1:-}" != "--month" ]; then
-    pidfile="${XDG_RUNTIME_DIR:?}/waybar-calendar.pid"
-    if [ -f "$pidfile" ] && pkill -INT -L -F "$pidfile" 2>/dev/null; then
-        exit 0
-    fi
+    # shellcheck source=config/waybar/scripts/panels.sh
+    . "$(dirname "$(realpath "$0")")/panels.sh"
+    select_panel calendar || exit 0
 
-    exec rofi -pid "$pidfile" -show calendar -modes "calendar:sh \"$0\" --month" \
+    exec rofi -pid "$XDG_RUNTIME_DIR/waybar-calendar.pid" -show calendar -modes "calendar:sh \"$0\" --month" \
         -click-to-exit -me-select-entry '' -me-accept-entry MousePrimary -theme-str '
         * { font: "JetBrainsMono Nerd Font Mono 13px"; }
         window { children: [mainbox]; location: northeast; anchor: northeast; width: 360px; y-offset: 0px; padding: 12px 12px 30px; }
