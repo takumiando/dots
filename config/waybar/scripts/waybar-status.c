@@ -77,13 +77,15 @@ static int watch_fcitx(sd_bus *bus)
 
             const char *label = name;
             if (strcmp(name, "mozc") == 0)
-                label = "JP";
+                label = "あ";
             else if (strncmp(name, "keyboard-", 9) == 0)
-                label = "EN";
+                label = "A";
             else if (!*name)
                 label = "?";
 
-            fputs("{\"text\":\"", stdout);
+            fputs("{\"class\":\"", stdout);
+            json_escape(name);
+            fputs("\",\"text\":\"", stdout);
             json_escape(label);
             fputs("\",\"tooltip\":\"Fcitx5: ", stdout);
             json_escape(*name ? name : "Unable to get status");
