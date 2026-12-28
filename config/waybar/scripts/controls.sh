@@ -33,6 +33,8 @@ if [ "${1:-}" != "--menu" ]; then
         exit 0
     fi
 
+    read -r WAYBAR_CPU_START < /proc/stat
+    export WAYBAR_CPU_START
     export WAYBAR_CONTROLS_MODE="controls:sh \"$0\" --menu"
     if plugin_dir=$(build_controls_plugin); then
         export ROFI_PLUGIN_PATH="$plugin_dir"
@@ -76,6 +78,7 @@ action=${ROFI_RETV:-0}:${ROFI_INFO:-}
 case "$action" in
     1:Network)   launch wifitui -e wifitui --theme="$theme.wifitui.toml" ;;
     1:Bluetooth) launch bluetui --config-file="$theme.bluetui.ghostty" -e bluetui ;;
+    1:System)    launch htop -e htop ;;
     1:Volume)    launch wiremix -e wiremix --tab output ;;
     1:Mic)       launch wiremix -e wiremix --tab input ;;
     1:Volume-mute) wpctl set-mute "$sink" toggle ;;
@@ -134,6 +137,28 @@ bluetooth() {
         else "off" end'
 }
 
+system_usage() {
+    # Keep the last CPU counters in this Rofi session, without a polling daemon.
+    read -r cpu < /proc/stat
+    printf '\000data\037%s\n' "$cpu"
+    usage=$(printf '%s\n%s\n' "${ROFI_DATA:-${WAYBAR_CPU_START:-}}" "$cpu" | awk '
+        /^cpu / {
+            busy = $2 + $3 + $4 + $7 + $8 + $9
+            total = busy + $5 + $6
+            if (NR == 1) { old_busy = busy; old_total = total }
+        }
+        /^MemTotal:/ { mem = $2 }
+        /^MemAvailable:/ {
+            elapsed = total - old_total
+            load = elapsed > 0 ? (busy - old_busy) * 100 / elapsed : 0
+            printf "CPU %.0f%%  MEM %.0f%%", load, (mem - $2) * 100 / mem
+            exit
+        }
+    ' - /proc/meminfo)
+    cell System System
+    wide_value "$usage" System
+}
+
 meter() {
     cell "$1" "$1"
     # At 2pt, 60 spaces give a continuous 120 × 4px track in JetBrains Mono.
@@ -168,7 +193,7 @@ brightness() {
 backlight=$(brightness)
 foreground=$(sed -n 's/^ *foreground: \(#[0-9a-fA-F]*\);/\1/p' "$theme.rasi")
 printf '\000markup-rows\037true\n\000no-custom\037true\n\000keep-selection\037true\n\000use-hot-keys\037true\n'
-lines=4
+lines=5
 [ -z "$backlight" ] || lines=$((lines + 1))
 printf '\000theme\037listview { lines: %d; }\n' "$lines"
 
@@ -176,6 +201,7 @@ network
 cell Bluetooth Bluetooth
 cell "$(bluetooth)" Bluetooth
 cell '' Bluetooth
+system_usage
 audio Volume "$sink"
 audio Mic "$source"
 if [ -n "$backlight" ]; then

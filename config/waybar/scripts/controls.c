@@ -26,6 +26,7 @@ static gboolean brightness_changed(void)
 static gboolean refresh(gpointer data)
 {
     Mode *sw = data;
+    static unsigned int ticks;
     gboolean changed = FALSE;
     if (events) {
         GInputStream *stream = g_subprocess_get_stdout_pipe(events);
@@ -40,6 +41,11 @@ static gboolean refresh(gpointer data)
         }
     }
 
+    /* Refresh CPU and memory every two seconds while the menu is open. */
+    if (++ticks == 20) {
+        ticks = 0;
+        changed = TRUE;
+    }
     if ((brightness_changed() || changed) && mode_get_num_entries(sw)) {
         /* A custom action (ROFI_RETV=12) only redraws, never accepts a row. */
         char *input = g_strdup("");

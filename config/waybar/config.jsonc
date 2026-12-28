@@ -7,8 +7,6 @@
     "modules-right": [
         "custom/recording",
         "custom/fcitx5",
-        "cpu",
-        "memory",
         "battery",
         "network",
         "custom/clock"
@@ -22,22 +20,6 @@
         "format": "*",
         "tooltip-format": "{app}: {title}",
         "on-click": "swaymsg scratchpad show"
-    },
-    "cpu": {
-        "interval": 2,
-        "states": {
-            "critical": 91
-        },
-        "format": "CPU {usage}%",
-        "on-click": "ghostty --class=com.mitchellh.ghostty.htop --title=htop --quit-after-last-window-closed=true -e htop"
-    },
-    "memory": {
-        "interval": 2,
-        "states": {
-            "critical": 91
-        },
-        "format": "MEM {percentage}%",
-        "on-click": "ghostty --class=com.mitchellh.ghostty.htop --title=htop --quit-after-last-window-closed=true -e htop"
     },
     "custom/media": {
         "exec": "bash \"$HOME/.config/waybar/scripts/media.sh\"",

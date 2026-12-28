@@ -52,12 +52,17 @@ echo "$*" >&2
 MOCK
 chmod +x "$tmp"/*
 
+echo 'cpu  130 0 0 1070 0 0 0 0 0 0' > "$tmp/stat"
+printf 'MemTotal: 1000 kB\nMemAvailable: 760 kB\n' > "$tmp/meminfo"
+sed "s|/proc/|$tmp/|g" config/waybar/scripts/controls.sh > "$tmp/controls.sh"
+export WAYBAR_CPU_START='cpu  100 0 0 100 0 0 0 0 0 0'
+
 menu() {
-    ROFI_INFO=$1 ROFI_RETV=$2 sh config/waybar/scripts/controls.sh --menu | tr '\000\037' ' '
+    ROFI_INFO=$1 ROFI_RETV=$2 sh "$tmp/controls.sh" --menu | tr '\000\037' ' '
 }
 
 menu '' 0 > "$tmp/rows"
-grep -Fq 'lines: 5' "$tmp/rows"
+grep -Fq 'lines: 6' "$tmp/rows"
 grep -Fxq 'Wi-Fi info Network' "$tmp/rows"
 grep -Fxq 'SC info Network' "$tmp/rows"
 grep -Fxq '77% info Network' "$tmp/rows"
@@ -69,19 +74,23 @@ SSID='12345678901234' menu '' 0 | grep -Fxq '12345678901234 info Network'
 SSID='SpaceCubics-Office-WiFi-5GHz' menu '' 0 | grep -Fxq 'SpaceCubics-O… info Network'
 SSID='大阪オフィス会議室-5G' menu '' 0 | grep -Fxq '大阪オフィス… info Network'
 grep -Fxq '1 device info Bluetooth' "$tmp/rows"
+grep -Fxq 'CPU 3%  MEM 24% info System' "$tmp/rows"
+grep -Fxq " data $(cat "$tmp/stat")" "$tmp/rows"
+ROFI_DATA='cpu  105 0 0 995 0 0 0 0 0 0' menu '' 12 | grep -Fxq 'CPU 25%  MEM 24% info System'
 grep -Exq '<span size="2pt" background="#ffffff"> {30}<span background_alpha="25%"> {30}</span></span> info Volume-bar' "$tmp/rows"
 grep -Fxq '50% info Volume-mute' "$tmp/rows"
 grep -Fxq 'muted info Mic-mute' "$tmp/rows"
 grep -Fxq '90% info Brightness' "$tmp/rows"
 WIRED=1 menu '' 0 > "$tmp/wired"
-grep -Fq 'lines: 5' "$tmp/wired"
+grep -Fq 'lines: 6' "$tmp/wired"
 grep -Fxq 'Ethernet info Network' "$tmp/wired"
 grep -Fxq '192.0.2.1 info Network' "$tmp/wired"
 if grep -Eq 'wlan0|SC' "$tmp/wired"; then exit 1; fi
 WIRED=1 NO_BACKLIGHT=1 menu '' 0 > "$tmp/desktop"
-grep -Fq 'lines: 4' "$tmp/desktop"
+grep -Fq 'lines: 5' "$tmp/desktop"
 if grep -q Brightness "$tmp/desktop"; then exit 1; fi
 OFFLINE=1 menu '' 0 | grep -Fxq 'offline info Network'
+menu System 1 2>&1 | grep -q -- '-e htop$'
 menu Volume 1 2>&1 | grep -q -- '-e wiremix --tab output$'
 menu Mic 1 2>&1 | grep -q -- '-e wiremix --tab input$'
 menu Volume-bar 1 | grep -Fxq 'set-volume @DEFAULT_AUDIO_SINK@ 5%-'
