@@ -50,25 +50,6 @@ start_service() {
     fi
 }
 
-start_polkit() {
-    if [ "$(systemctl --user show --property=LoadState --value mate-polkit.service)" = loaded ]; then
-        systemctl --user start mate-polkit.service
-        return
-    fi
-    if agent=$(command -v polkit-mate-authentication-agent-1); then
-        start_service mate-polkit.service "$agent"
-    else
-        for agent in /usr/libexec/polkit-mate-authentication-agent-1 \
-            /usr/lib/mate-polkit/polkit-mate-authentication-agent-1 \
-            /usr/lib/polkit-mate/polkit-mate-authentication-agent-1; do
-            if [ -x "$agent" ]; then
-                start_service mate-polkit.service "$agent"
-                break
-            fi
-        done
-    fi
-}
-
 case "${1:-start}" in
     reload-waybar)
         if systemctl --user --quiet is-active waybar.service; then
@@ -104,7 +85,8 @@ start_service waybar.service waybar || :
 start_service swaync.service swaync || :
 start_service fcitx5.service fcitx5 -D || :
 start_service swayosd.service swayosd-server || :
-start_polkit || :
+PATH=$PATH:/usr/libexec:/usr/lib/mate-polkit:/usr/lib/polkit-mate \
+    start_service mate-polkit.service polkit-mate-authentication-agent-1 || :
 
 # Leave shutdown to the distribution when its Sway config already handles it.
 if grep -Esq '^[[:space:]]*exec(_always)?[[:space:]].*systemctl[[:space:]].*stop[[:space:]]+sway-session\.target\b' /etc/sway/config.d/*; then
