@@ -12,8 +12,15 @@ build_native_helper() (
     cache_dir=${XDG_CACHE_HOME:-$HOME/.cache}/waybar
     name=${source_file##*/}
     binary=$cache_dir/${name%.c}-${key%% *}
+    if [ -x "$binary" ]; then
+        printf '%s\n' "$binary"
+        exit
+    fi
+    # Recording and Fcitx can request the same helper during Waybar startup.
+    mkdir -p -- "$cache_dir" || exit 1
+    exec 9>"$binary.lock"
+    flock 9 || exit 1
     if [ ! -x "$binary" ]; then
-        mkdir -p -- "$cache_dir" || exit 1
         temporary=$(mktemp -- "$cache_dir/.${name%.c}.XXXXXXXX") || exit 1
         if ! "$compiler" -O2 "$source_file" -o "$temporary" "$@" ||
             ! chmod 700 "$temporary" || ! mv -f -- "$temporary" "$binary"; then
