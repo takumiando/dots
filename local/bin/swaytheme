@@ -111,11 +111,6 @@ render_palette() {
         write_client_colors unfocused "$inactive_background" "$inactive_foreground"
     } >> "$sway_out"
 
-    # The calendar needs a literal color in its Pango markup.
-    jq -n --arg accent "$accent" '{
-        clock: {calendar: {format: {today: ("<span foreground=\"" + $accent + "\">{}</span>")}}}
-    }' > "$waybar_out"
-
     # wifitui expects a complete theme and light/dark pairs for its signal gradient.
     cat > "$wifitui_out" <<EOF
 # $header
@@ -159,19 +154,18 @@ stage_output() {
 }
 
 save_palette() (
-    sway_out='' css_out='' rofi_out='' hyprlock_out='' waybar_out='' wifitui_out='' bluetui_out=''
-    trap 'rm -f -- "$sway_out" "$css_out" "$rofi_out" "$hyprlock_out" "$waybar_out" "$wifitui_out" "$bluetui_out"' EXIT
+    sway_out='' css_out='' rofi_out='' hyprlock_out='' wifitui_out='' bluetui_out=''
+    trap 'rm -f -- "$sway_out" "$css_out" "$rofi_out" "$hyprlock_out" "$wifitui_out" "$bluetui_out"' EXIT
     trap 'exit 1' HUP INT TERM
     sway_out=$(stage_output conf)
     css_out=$(stage_output css)
     rofi_out=$(stage_output rasi)
     hyprlock_out=$(stage_output hyprlock)
-    waybar_out=$(stage_output waybar.json)
     wifitui_out=$(stage_output wifitui.toml)
     bluetui_out=$(stage_output bluetui.ghostty)
     render_palette
 
-    set -- "$sway_out" "$css_out" "$rofi_out" "$hyprlock_out" "$waybar_out" "$wifitui_out" "$bluetui_out"
+    set -- "$sway_out" "$css_out" "$rofi_out" "$hyprlock_out" "$wifitui_out" "$bluetui_out"
     chmod 644 "$@"
     for tmp do
         mv -fT -- "$tmp" "${tmp%.*}"

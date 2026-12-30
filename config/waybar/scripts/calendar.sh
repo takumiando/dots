@@ -24,8 +24,11 @@ highlight=
 day=${today##*-}
 day=${day#0}
 if [ "$month" = "$current_month" ]; then
-    theme=${XDG_CONFIG_HOME:-"$HOME/.config"}/sway/theme.waybar.json
-    highlight=$(jq -r --arg day "$day" '.clock.calendar.format.today | split("{}") | join($day)' "$theme")
+    theme=${XDG_CONFIG_HOME:-"$HOME/.config"}/sway/theme.rasi
+    accent=$(sed -n 's/^ *accent: \(#[0-9a-fA-F]\{6\}\);/\1/p' "$theme")
+    if [ -n "$accent" ]; then
+        highlight="<span foreground=\"$accent\">$day</span>"
+    fi
 fi
 
 # Rofi script headers occupy one line. Pango expands the embedded line breaks.
