@@ -88,11 +88,8 @@ start_service swayosd.service swayosd-server || :
 PATH=$PATH:/usr/libexec:/usr/lib/mate-polkit:/usr/lib/polkit-mate \
     start_service mate-polkit.service polkit-mate-authentication-agent-1 || :
 
-# Leave shutdown to the distribution when its Sway config already handles it.
-if grep -Esq '^[[:space:]]*exec(_always)?[[:space:]].*systemctl[[:space:]].*stop[[:space:]]+sway-session\.target\b' /etc/sway/config.d/*; then
-    exit 0
-fi
-trap 'systemctl --user stop "$target"' EXIT
+# Waybar can restart before graphical-session.target stops.
+trap 'systemctl --user stop "$target" waybar.service' EXIT
 trap 'exit' HUP INT TERM
 # The IPC connection also closes if Sway exits without a shutdown event.
 swaymsg -m -t subscribe '["shutdown"]' >/dev/null
