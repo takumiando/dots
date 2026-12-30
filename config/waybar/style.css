@@ -86,6 +86,7 @@ button:hover {
 }
 
 #battery,
+#custom-clock,
 #custom-controls,
 #custom-media,
 #custom-fcitx5 {
@@ -101,12 +102,6 @@ button:hover {
 /* If workspaces is the leftmost module, omit left margin */
 .modules-left > widget:first-child > #workspaces {
     margin-left: 0;
-}
-
-#custom-clock {
-    background-color: @background;
-    color: @foreground;
-    padding: 0 10px;
 }
 
 #custom-recording {
