@@ -11,12 +11,14 @@ clock_class=none
 show_clock
 
 while :; do
+    was_visible=false
     while :; do
         # Wake for a notification change or when the next minute starts.
         if read -r -t "$((60 - EPOCHSECONDS % 60))" visible count; then
-            if [ "$visible" = true ]; then
+            if [ "$visible" = true ] && [ "$was_visible" != true ]; then
                 select_panel notifications
             fi
+            was_visible=$visible
             if [ "$count" -gt 0 ]; then
                 clock_class=notification
             else
