@@ -38,15 +38,17 @@ build_controls_plugin() (
     printf '%s\n' "$plugin_dir"
 )
 
-if [ "${1:-}" != "--menu" ]; then
+case "${1:-}" in
+--menu|--connections) ;;
+*)
     # shellcheck source=config/waybar/scripts/panels.sh
     . "$(dirname "$(realpath "$0")")/panels.sh"
     select_panel controls || exit 0
 
     read -r WAYBAR_CPU_START < /proc/stat
     export WAYBAR_CPU_START
-    export WAYBAR_CONTROLS_MODE="controls:sh \"$0\" --menu"
     if plugin_dir=$(build_controls_plugin); then
+        export WAYBAR_CONTROLS_SCRIPT="$0"
         export ROFI_PLUGIN_PATH="$plugin_dir"
         panel=$(brightnessctl -c backlight -m 2>/dev/null | cut -d, -f1)
         if [ -n "$panel" ]; then
@@ -54,7 +56,7 @@ if [ "${1:-}" != "--menu" ]; then
         fi
         set -- -show livecontrols -modes livecontrols -kb-custom-2 Right -me-accept-custom MouseSecondary
     else
-        set -- -show controls -modes "$WAYBAR_CONTROLS_MODE" -kb-custom-2 Right,MouseSecondary
+        set -- -show controls -modes "controls:sh \"$0\" --menu" -kb-custom-2 Right,MouseSecondary
     fi
     exec rofi -pid "$XDG_RUNTIME_DIR/waybar-controls.pid" "$@" \
         -click-to-exit -hover-select -me-select-entry '' -me-accept-entry MousePrimary \
@@ -71,7 +73,8 @@ if [ "${1:-}" != "--menu" ]; then
         element selected { text-color: @foreground; }
         element-text { vertical-align: 0.5; }
     '
-fi
+    ;;
+esac
 
 launch() {
     app=$1
@@ -178,57 +181,96 @@ brightness() {
     '
 }
 
-connection_rows() (
-    network > "$1/connections" &
+refresh_connections() (
+    cache_dir=$1
+    network > "$cache_dir/connections.new" &
     network_pid=$!
-    cell Bluetooth Bluetooth > "$1/bluetooth"
-    cell "$(bluetooth)" Bluetooth >> "$1/bluetooth"
-    cell '' Bluetooth >> "$1/bluetooth"
+    cell Bluetooth Bluetooth > "$cache_dir/bluetooth.new"
+    cell "$(bluetooth)" Bluetooth >> "$cache_dir/bluetooth.new"
+    cell '' Bluetooth >> "$cache_dir/bluetooth.new"
     wait "$network_pid"
-    cat "$1/bluetooth" >> "$1/connections"
+    cat "$cache_dir/bluetooth.new" >> "$cache_dir/connections.new"
+    if ! cmp -s "$cache_dir/connections.new" "$cache_dir/connections"; then
+        mv -f "$cache_dir/connections.new" "$cache_dir/connections"
+        printf 'changed\n'
+    fi
 )
 
+if [ "$1" = --connections ]; then
+    refresh_connections "$2"
+    exit
+fi
+
+# Refresh bits shared with controls.c. Rofi's custom return codes start at 10.
+update_system=1
+update_volume=2
+update_mic=4
+update_brightness=8
+retv=${ROFI_RETV:-0}
+update=0
+if [ "$retv" -gt 12 ]; then
+    update=$((retv - 12))
+fi
+
 theme=${XDG_CONFIG_HOME:-"$HOME/.config"}/sway/theme
-sink=@DEFAULT_AUDIO_SINK@
-source=@DEFAULT_AUDIO_SOURCE@
-action=${ROFI_RETV:-0}:${ROFI_INFO:-}
-case "$action" in
-    1:Network)   launch wifitui -e wifitui --theme="$theme.wifitui.toml" ;;
-    1:Bluetooth) launch bluetui --config-file="$theme.bluetui.ghostty" -e bluetui ;;
-    1:System)    launch htop -e htop ;;
-    1:Volume)    launch wiremix -e wiremix --tab output ;;
-    1:Mic)       launch wiremix -e wiremix --tab input ;;
-    1:Volume-mute) swayosd-client --output-volume mute-toggle ;;
-    1:Mic-mute)    swayosd-client --input-volume mute-toggle ;;
-    1:Volume-bar|10:Volume-bar) swayosd-client --output-volume=-5 ;;
-    1:Mic-bar|10:Mic-bar)       swayosd-client --input-volume=-5 ;;
-    11:Volume-bar) swayosd-client --output-volume +5 ;;
-    11:Mic-bar)    swayosd-client --input-volume +5 ;;
-    1:Brightness-bar|10:Brightness-bar) swayosd-client --brightness=-5 ;;
-    11:Brightness-bar) swayosd-client --brightness +5 ;;
+case "$retv:${ROFI_INFO:-}" in
+    1:Network)     launch wifitui -e wifitui --theme="$theme.wifitui.toml" ;;
+    1:Bluetooth)   launch bluetui --config-file="$theme.bluetui.ghostty" -e bluetui ;;
+    1:System)      launch htop -e htop ;;
+    1:Volume)      launch wiremix -e wiremix --tab output ;;
+    1:Mic)         launch wiremix -e wiremix --tab input ;;
+    1:Volume-mute) swayosd-client --output-volume mute-toggle; update=$update_volume ;;
+    1:Mic-mute)    swayosd-client --input-volume mute-toggle; update=$update_mic ;;
+    1:Volume-bar|10:Volume-bar) swayosd-client --output-volume=-5; update=$update_volume ;;
+    1:Mic-bar|10:Mic-bar)       swayosd-client --input-volume=-5; update=$update_mic ;;
+    11:Volume-bar)    swayosd-client --output-volume +5; update=$update_volume ;;
+    11:Mic-bar)       swayosd-client --input-volume +5; update=$update_mic ;;
+    1:Brightness-bar|10:Brightness-bar) swayosd-client --brightness=-5; update=$update_brightness ;;
+    11:Brightness-bar) swayosd-client --brightness +5; update=$update_brightness ;;
 esac
 
-rows=$(mktemp -d)
-trap 'rm -rf -- "$rows"' EXIT
-connection_rows "$rows" &
-connections_pid=$!
-foreground=$(sed -n 's/^ *foreground: \(#[0-9a-fA-F]*\);/\1/p' "$theme.rasi")
-audio Volume "$sink" > "$rows/volume" &
-volume_pid=$!
-audio Mic "$source" > "$rows/mic" &
-mic_pid=$!
-backlight=$(brightness)
-system_usage > "$rows/system"
-wait "$connections_pid"
-wait "$volume_pid"
-wait "$mic_pid"
+if [ "${2:-}" = --cache-dir ]; then
+    cache_dir=$3
+else
+    cache_dir=$(mktemp -d)
+    trap 'rm -rf -- "$cache_dir"' EXIT
+fi
+
+jobs=
+if [ ! -f "$cache_dir/system" ]; then
+    update=$((update_system | update_volume | update_mic | update_brightness))
+    refresh_connections "$cache_dir" >/dev/null &
+    jobs=$!
+fi
+if [ "$((update & (update_volume | update_mic | update_brightness)))" -ne 0 ]; then
+    foreground=$(sed -n 's/^ *foreground: \(#[0-9a-fA-F]*\);/\1/p' "$theme.rasi")
+fi
+if [ "$((update & update_volume))" -ne 0 ]; then
+    audio Volume @DEFAULT_AUDIO_SINK@ > "$cache_dir/volume" &
+    jobs="$jobs $!"
+fi
+if [ "$((update & update_mic))" -ne 0 ]; then
+    audio Mic @DEFAULT_AUDIO_SOURCE@ > "$cache_dir/mic" &
+    jobs="$jobs $!"
+fi
+if [ "$((update & update_brightness))" -ne 0 ]; then
+    backlight=$(brightness)
+    if [ -n "$backlight" ]; then
+        meter Brightness "$backlight" Brightness > "$cache_dir/brightness"
+    else
+        : > "$cache_dir/brightness"
+    fi
+fi
+if [ "$((update & update_system))" -ne 0 ]; then
+    system_usage > "$cache_dir/system"
+fi
+for job in $jobs; do
+    wait "$job"
+done
 
 printf '\000markup-rows\037true\n\000no-custom\037true\n\000keep-selection\037true\n\000use-hot-keys\037true\n'
 lines=5
-[ -z "$backlight" ] || lines=6
+[ ! -s "$cache_dir/brightness" ] || lines=6
 printf '\000theme\037listview { lines: %d; }\n' "$lines"
 
-cat "$rows/connections" "$rows/system" "$rows/volume" "$rows/mic"
-if [ -n "$backlight" ]; then
-    meter Brightness "$backlight" Brightness
-fi
+cat "$cache_dir/connections" "$cache_dir/system" "$cache_dir/volume" "$cache_dir/mic" "$cache_dir/brightness"
