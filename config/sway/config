@@ -12,6 +12,7 @@ animation_duration_ms 250
 shadows enable
 shadows_on_csd enable
 
+swaybg_command -
 exec_always waypaper --restore
 
 seat * xcursor_theme Adwaita 32
