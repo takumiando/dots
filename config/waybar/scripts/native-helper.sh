@@ -37,11 +37,20 @@ build_native_helper() (
 )
 
 build_status_helper() (
-    library=/run/current-system/systemd/lib/libsystemd.so.0
-    if [ -r "$library" ]; then
-        library=$(realpath "$library") || exit 1
-        build_native_helper "$1" "$library" "-Wl,-rpath,${library%/*}"
-    else
-        build_native_helper "$1" -l:libsystemd.so.0
+    if flags=$(pkg-config --cflags --libs libsystemd 2>/dev/null); then
+        # shellcheck disable=SC2086
+        build_native_helper "$1" $flags
+        exit
     fi
+
+    # A separate systemd prefix can provide the runtime without development files.
+    if systemctl=$(command -v systemctl) && systemctl=$(realpath "$systemctl"); then
+        library=${systemctl%/bin/*}/lib/libsystemd.so.0
+        if [ -r "$library" ]; then
+            library=$(realpath "$library") || exit 1
+            build_native_helper "$1" "$library" "-Wl,-rpath,${library%/*}"
+            exit
+        fi
+    fi
+    build_native_helper "$1" -l:libsystemd.so.0
 )

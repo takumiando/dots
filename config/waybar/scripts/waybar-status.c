@@ -12,7 +12,7 @@
 #if __has_include(<systemd/sd-bus.h>)
 #include <systemd/sd-bus.h>
 #else
-/* Public sd-bus ABI used here. NixOS ships libsystemd separately from its headers. */
+/* Public sd-bus ABI used when only the libsystemd runtime is installed. */
 typedef struct sd_bus sd_bus;
 typedef struct sd_bus_message sd_bus_message;
 typedef struct sd_bus_slot sd_bus_slot;
