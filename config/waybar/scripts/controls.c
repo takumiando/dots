@@ -21,16 +21,17 @@ enum { NETWORK = 1, BLUETOOTH = 2 };
 static GSubprocess *events;
 static GString *event_lines;
 static GDBusConnection *bus;
-static guint subscriptions[4];
-static gulong route_handler;
+static guint subscriptions[2], watches[2];
+static guint known, online;
 static guint pending;
 static GSubprocess *connections;
-static gboolean connections_changed;
+static guint connection_timer;
 static const char *script_path;
 static char *cache_dir;
 static char *brightness;
-static guint timer;
-static unsigned int ticks;
+static guint system_timer, brightness_timer, audio_source;
+static unsigned int samples;
+static Mode *live;
 static Mode *script;
 
 static unsigned long long last_total, last_busy;
@@ -92,34 +93,44 @@ static char *display_value(const Mode *sw, unsigned int line, int *state, GList 
     return value;
 }
 
-static gboolean brightness_changed(void)
+static void reload_rows(unsigned int changed)
 {
-    const char *path = g_getenv("WAYBAR_BACKLIGHT");
-    char *value = NULL;
-    if (!path)
-        return FALSE;
-    g_file_get_contents(path, &value, NULL, NULL);
-    gboolean changed = g_strcmp0(brightness, value) != 0;
-    g_free(brightness);
-    brightness = value;
-    return changed;
+    if (!changed || !mode_get_num_entries(live))
+        return;
+    /* Pass the update bits as ROFI_RETV = 12 + changed. */
+    char *input = g_strdup("");
+    mode_result(live, MENU_CUSTOM_COMMAND | (UPDATE_COMMAND + changed), &input, 0);
+    g_free(input);
+    rofi_view_reload();
 }
 
-static unsigned int audio_changes(void)
+static gboolean check_brightness(gpointer data)
 {
-    if (!events)
-        return 0;
+    const char *path = data;
+    char *value = NULL;
+    g_file_get_contents(path, &value, NULL, NULL);
+    if (g_strcmp0(brightness, value) != 0)
+        reload_rows(UPDATE_BRIGHTNESS);
+    g_free(brightness);
+    brightness = value;
+    return G_SOURCE_CONTINUE;
+}
 
-    GInputStream *stream = g_subprocess_get_stdout_pipe(events);
+static gboolean audio_ready(GObject *object, gpointer data)
+{
+    (void)data;
     char buffer[4096];
+    g_autoptr(GError) error = NULL;
     gssize length = g_pollable_input_stream_read_nonblocking(
-        G_POLLABLE_INPUT_STREAM(stream), buffer, sizeof(buffer), NULL, NULL);
-    if (length == 0) {
+        G_POLLABLE_INPUT_STREAM(object), buffer, sizeof(buffer), NULL, &error);
+    if (g_error_matches(error, G_IO_ERROR, G_IO_ERROR_WOULD_BLOCK))
+        return G_SOURCE_CONTINUE;
+    if (length <= 0) {
+        audio_source = 0;
         g_clear_object(&events);
         g_string_truncate(event_lines, 0);
+        return G_SOURCE_REMOVE;
     }
-    if (length <= 0)
-        return 0;
 
     g_string_append_len(event_lines, buffer, length);
     unsigned int changed = 0;
@@ -137,11 +148,49 @@ static unsigned int audio_changes(void)
         line = end + 1;
     }
     g_string_erase(event_lines, 0, line - event_lines->str);
-    return changed;
+    reload_rows(changed);
+    return G_SOURCE_CONTINUE;
 }
 
 #define NM "org.freedesktop.NetworkManager"
 #define BLUEZ "org.bluez"
+
+static gboolean refresh_connections(gpointer data);
+
+static void queue_connections(guint rows)
+{
+    pending |= rows;
+    // Merge related signals, including ones received during a previous refresh.
+    if (pending && cache_dir && !connections && !connection_timer)
+        connection_timer = g_timeout_add(150, refresh_connections, NULL);
+}
+
+static void connections_ready(GObject *object, GAsyncResult *result, gpointer data)
+{
+    (void)data;
+    GSubprocess *process = G_SUBPROCESS(object);
+    g_autofree char *output = NULL;
+    gboolean complete = g_subprocess_communicate_utf8_finish(process, result, &output, NULL, NULL);
+    if (process != connections)
+        return;
+    g_clear_object(&connections);
+    if (complete && g_subprocess_get_successful(process) && output && *output)
+        reload_rows(UPDATE_CONNECTIONS);
+    queue_connections(0);
+}
+
+static gboolean refresh_connections(gpointer data)
+{
+    (void)data;
+    connection_timer = 0;
+    const char *row = pending == NETWORK ? "network" : pending == BLUETOOTH ? "bluetooth" : "both";
+    pending = 0;
+    connections = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE,
+                                   NULL, "sh", script_path, "--connections", cache_dir, row, NULL);
+    if (connections)
+        g_subprocess_communicate_utf8_async(connections, NULL, NULL, connections_ready, NULL);
+    return G_SOURCE_REMOVE;
+}
 
 static void connection_signal(GDBusConnection *source, const char *sender, const char *path,
                               const char *interface, const char *signal, GVariant *params, gpointer data)
@@ -164,28 +213,39 @@ static void connection_signal(GDBusConnection *source, const char *sender, const
         for (const char **key = row == NETWORK ? network : bluetooth; *key; ++key) {
             g_autoptr(GVariant) value = g_variant_lookup_value(changes, *key, NULL);
             if (value || g_strv_contains(keys, *key)) {
-                pending |= row;
+                queue_connections(row);
                 break;
             }
         }
-    } else if (g_str_equal(signal, "NameOwnerChanged") ||
-               g_str_equal(signal, "InterfacesRemoved") || g_str_equal(signal, "InterfacesAdded")) {
-        pending |= row;
+    } else if (g_str_equal(signal, "InterfacesRemoved") || g_str_equal(signal, "InterfacesAdded")) {
+        queue_connections(row);
     }
 }
 
-static void route_changed(GNetworkMonitor *monitor, GParamSpec *property, gpointer data)
+static void service_owner_changed(GDBusConnection *connection, const char *name,
+                             const char *owner, gpointer data)
 {
-    (void)monitor;
-    (void)property;
-    (void)data;
-    pending |= NETWORK;
+    (void)connection;
+    (void)name;
+    guint row = GPOINTER_TO_UINT(data);
+    if (owner)
+        online |= row;
+    else
+        online &= ~row;
+    // The initial menu already queried both services.
+    if (known & row)
+        queue_connections(row);
+    known |= row;
+}
+
+static void service_vanished(GDBusConnection *connection, const char *name, gpointer data)
+{
+    service_owner_changed(connection, name, NULL, data);
 }
 
 static void watch_connections(void)
 {
-    route_handler = g_signal_connect(g_network_monitor_get_default(), "notify::network-available",
-                                     G_CALLBACK(route_changed), NULL);
+    known = online = 0;
     bus = g_bus_get_sync(G_BUS_TYPE_SYSTEM, NULL, NULL);
     if (!bus)
         return;
@@ -195,91 +255,65 @@ static void watch_connections(void)
         subscriptions[i] = g_dbus_connection_signal_subscribe(bus, name, NULL,
             i ? NULL : "PropertiesChanged", NULL, NULL, G_DBUS_SIGNAL_FLAGS_NONE,
             connection_signal, row, NULL);
-        subscriptions[i + 2] = g_dbus_connection_signal_subscribe(bus, "org.freedesktop.DBus",
-            "org.freedesktop.DBus", "NameOwnerChanged", NULL, name, G_DBUS_SIGNAL_FLAGS_NONE,
-            connection_signal, row, NULL);
+        watches[i] = g_bus_watch_name_on_connection(bus, name, G_BUS_NAME_WATCHER_FLAGS_NONE,
+            service_owner_changed, service_vanished, row, NULL);
     }
-}
-
-static void connections_ready(GObject *object, GAsyncResult *result, gpointer data)
-{
-    (void)data;
-    GSubprocess *process = G_SUBPROCESS(object);
-    char *output = NULL;
-    gboolean complete = g_subprocess_communicate_utf8_finish(process, result, &output, NULL, NULL);
-    if (process == connections) {
-        connections_changed = complete && g_subprocess_get_successful(process) && output && *output;
-        g_clear_object(&connections);
-    }
-    g_free(output);
 }
 
 static void subscribe_audio(void)
 {
     events = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE, NULL,
                               "env", "LC_ALL=C", "pactl", "subscribe", NULL);
+    if (!events)
+        return;
+    GInputStream *stream = g_subprocess_get_stdout_pipe(events);
+    GSource *source = g_pollable_input_stream_create_source(G_POLLABLE_INPUT_STREAM(stream), NULL);
+    g_source_set_callback(source, G_SOURCE_FUNC(audio_ready), NULL, NULL);
+    audio_source = g_source_attach(source, NULL);
+    g_source_unref(source);
 }
 
-static gboolean refresh(gpointer data)
+static gboolean sample_status(gpointer data)
 {
-    Mode *sw = data;
-    unsigned int changed = audio_changes();
-    if (brightness_changed())
-        changed |= UPDATE_BRIGHTNESS;
-    if (connections_changed) {
-        connections_changed = FALSE;
-        changed |= UPDATE_CONNECTIONS;
-    }
-
-    if (++ticks % 20 == 0) {
-        if (sample_system())
-            rofi_view_reload();
-        if (!events) {
-            changed |= UPDATE_VOLUME | UPDATE_MIC;
-            subscribe_audio();
-        }
-        if (!g_getenv("WAYBAR_BACKLIGHT"))
-            changed |= UPDATE_BRIGHTNESS;
-    }
-    if (ticks == 100 && cache_dir) {
-        ticks = 0;
-        g_autofree char *path = g_build_filename(cache_dir, "network", NULL);
-        g_autofree char *row = NULL;
-        if (!bus || g_dbus_connection_is_closed(bus))
-            pending |= NETWORK | BLUETOOTH;
-        else if (g_file_get_contents(path, &row, NULL, NULL) && g_str_has_prefix(row, "Wi-Fi"))
-            pending |= NETWORK;
-    }
-    if (pending && cache_dir && !connections) {
-        const char *row = pending == NETWORK ? "network" : pending == BLUETOOTH ? "bluetooth" : "both";
-        connections = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE,
-                                       NULL, "sh", script_path, "--connections", cache_dir, row, NULL);
-        pending = 0;
-        if (connections)
-            g_subprocess_communicate_utf8_async(connections, NULL, NULL, connections_ready, NULL);
-    }
-    if (changed && mode_get_num_entries(sw)) {
-        /* Pass the update bits as ROFI_RETV = 12 + changed. */
-        char *input = g_strdup("");
-        mode_result(sw, MENU_CUSTOM_COMMAND | (UPDATE_COMMAND + changed), &input, 0);
-        g_free(input);
+    (void)data;
+    if (sample_system())
         rofi_view_reload();
+    if (!events) {
+        reload_rows(UPDATE_VOLUME | UPDATE_MIC);
+        subscribe_audio();
+    }
+    if (++samples == 5) {
+        samples = 0;
+        if (!brightness_timer) {
+            // A display may have connected since the menu opened.
+            g_autoptr(GDir) panels = g_dir_open("/sys/class/backlight", 0, NULL);
+            if (panels && g_dir_read_name(panels))
+                reload_rows(UPDATE_BRIGHTNESS);
+        }
+        if (cache_dir) {
+            g_autofree char *path = g_build_filename(cache_dir, "network", NULL);
+            g_autofree char *row = NULL;
+            if (!bus || g_dbus_connection_is_closed(bus))
+                queue_connections(NETWORK | BLUETOOTH);
+            else if (!(online & NETWORK) ||
+                     (g_file_get_contents(path, &row, NULL, NULL) && g_str_has_prefix(row, "Wi-Fi")))
+                queue_connections(NETWORK);
+        }
     }
     return G_SOURCE_CONTINUE;
 }
 
 static void stop(Mode *sw)
 {
-    if (timer)
-        g_source_remove(timer);
-    timer = 0;
-    if (route_handler) {
-        g_signal_handler_disconnect(g_network_monitor_get_default(), route_handler);
-        route_handler = 0;
-    }
+    g_clear_handle_id(&system_timer, g_source_remove);
+    g_clear_handle_id(&brightness_timer, g_source_remove);
+    g_clear_handle_id(&connection_timer, g_source_remove);
+    g_clear_handle_id(&audio_source, g_source_remove);
     if (bus) {
-        for (guint i = 0; i < G_N_ELEMENTS(subscriptions); i++)
+        for (guint i = 0; i < G_N_ELEMENTS(subscriptions); i++) {
+            g_bus_unwatch_name(watches[i]);
             g_dbus_connection_signal_unsubscribe(bus, subscriptions[i]);
+        }
         g_clear_object(&bus);
     }
     if (events) {
@@ -315,6 +349,7 @@ static void stop(Mode *sw)
         script = NULL;
     }
     sw->ed = NULL;
+    live = NULL;
 }
 
 static ModeMode on_action(Mode *sw, int action, char **input, unsigned int line)
@@ -354,6 +389,7 @@ static int start(Mode *sw)
     sw->_get_message = script->_get_message;
     sw->_token_match = script->_token_match;
 
+    live = sw;
     event_lines = g_string_new(NULL);
     subscribe_audio();
     pending = 0;
@@ -361,10 +397,13 @@ static int start(Mode *sw)
     last_total = last_busy = 0;
     usage[0] = 0;
     sample_system();
-    ticks = 0;
-    connections_changed = FALSE;
-    brightness_changed();
-    timer = g_timeout_add(100, refresh, sw);
+    samples = 0;
+    system_timer = g_timeout_add(2000, sample_status, NULL);
+    const char *path = g_getenv("WAYBAR_BACKLIGHT");
+    if (path) {
+        g_file_get_contents(path, &brightness, NULL, NULL);
+        brightness_timer = g_timeout_add(250, check_brightness, (gpointer)path);
+    }
     return script->_init(sw);
 }
 
