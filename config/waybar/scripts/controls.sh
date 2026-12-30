@@ -117,7 +117,7 @@ network() {
     wide_value "$addr" Network
 }
 
-bluetooth() {
+bluetooth_status() {
     busctl --system --json=short call org.bluez / org.freedesktop.DBus.ObjectManager GetManagedObjects 2>/dev/null |
         jq -r '.data[0] | if any(.[]; .["org.bluez.Adapter1"].Powered.data) then
             [.[] | select(.["org.bluez.Device1"].Connected.data)] | length |
@@ -178,23 +178,26 @@ brightness() {
     '
 }
 
-refresh_connections() (
-    cache_dir=$1
-    network > "$cache_dir/connections.new" &
-    network_pid=$!
-    cell Bluetooth Bluetooth > "$cache_dir/bluetooth.new"
-    cell "$(bluetooth)" Bluetooth >> "$cache_dir/bluetooth.new"
-    cell '' Bluetooth >> "$cache_dir/bluetooth.new"
-    wait "$network_pid"
-    cat "$cache_dir/bluetooth.new" >> "$cache_dir/connections.new"
-    if ! cmp -s "$cache_dir/connections.new" "$cache_dir/connections"; then
-        mv -f "$cache_dir/connections.new" "$cache_dir/connections"
-        printf 'changed\n'
+bluetooth() {
+    cell Bluetooth Bluetooth
+    cell "$(bluetooth_status)" Bluetooth
+    cell '' Bluetooth
+}
+
+refresh_connection() {
+    "$1" > "$2/$1.new"
+    if ! cmp -s "$2/$1.new" "$2/$1"; then
+        mv -f "$2/$1.new" "$2/$1"
+        echo changed
     fi
-)
+}
 
 if [ "$1" = --connections ]; then
-    refresh_connections "$2"
+    case ${3:-both} in
+        network|bluetooth) refresh_connection "$3" "$2" ;;
+        both) refresh_connection network "$2"; refresh_connection bluetooth "$2" ;;
+        *) exit 2 ;;
+    esac
     exit
 fi
 
@@ -236,8 +239,10 @@ fi
 jobs=
 if [ ! -f "$cache_dir/system" ]; then
     update=$((update_system | update_volume | update_mic | update_brightness))
-    refresh_connections "$cache_dir" >/dev/null &
+    network > "$cache_dir/network" &
     jobs=$!
+    bluetooth > "$cache_dir/bluetooth" &
+    jobs="$jobs $!"
 fi
 if [ "$((update & (update_volume | update_mic | update_brightness)))" -ne 0 ]; then
     foreground=$(sed -n 's/^ *foreground: \(#[0-9a-fA-F]*\);/\1/p' "$theme.rasi")
@@ -270,4 +275,4 @@ lines=5
 [ ! -s "$cache_dir/brightness" ] || lines=6
 printf '\000theme\037listview { lines: %d; }\n' "$lines"
 
-cat "$cache_dir/connections" "$cache_dir/system" "$cache_dir/volume" "$cache_dir/mic" "$cache_dir/brightness"
+cat "$cache_dir/network" "$cache_dir/bluetooth" "$cache_dir/system" "$cache_dir/volume" "$cache_dir/mic" "$cache_dir/brightness"
