@@ -1,41 +1,32 @@
 #!/bin/sh
 set -eu
 
+link_controls_plugin() {
+    mkdir -p "$2" || return 1
+    if [ ! -x "$2/controls.so" ]; then
+        ln -sfnT "$1" "$2/controls.so" || return 1
+    fi
+    printf '%s\n' "$2"
+}
+
 build_controls_plugin() (
     dir=$(dirname "$(realpath "$0")")
     # shellcheck source=config/waybar/scripts/native-helper.sh
     . "$dir/native-helper.sh"
     rofi=$(realpath "$(command -v rofi)") || exit 1
-    plugin_dir=
-    if flags=$(pkg-config --cflags rofi gio-2.0 cairo 2>/dev/null); then
+    if flags=$(pkg-config --cflags rofi gio-2.0 cairo 2>/dev/null) ||
+        flags=$(pkg-config --cflags gio-2.0 cairo 2>/dev/null); then
         # shellcheck disable=SC2086
-        set -- $flags
+        set -- -I"${rofi%/bin/*}/include" $flags
     else
-        # Look up the cached plugin before searching the Nix store for headers.
-        compiler=$(realpath "$(command -v cc)") || exit 1
-        key=$({ sha256sum "$dir/controls.c"; printf '%s\n' "$rofi" "$compiler"; } | sha256sum) || exit 1
-        plugin_dir=${XDG_CACHE_HOME:-$HOME/.cache}/waybar/controls-rofi-${key%% *}.d
-        if [ -x "$plugin_dir/controls.so" ]; then
-            printf '%s\n' "$plugin_dir"
-            exit 0
-        fi
-
-        # NixOS keeps Rofi's headers with the binary, GLib and Cairo in dev outputs.
-        set -- /nix/store/*-glib-*-dev/lib/pkgconfig/glib-2.0.pc
-        [ -f "$1" ] || exit 1
-        glib=${1%/lib/pkgconfig/*}
-        runtime=$(sed -n 's/^prefix=//p' "$1")
-        set -- /nix/store/*-cairo-*-dev/include/cairo/cairo.h
-        set -- -I"${rofi%/bin/*}/include" -I"$glib/include/glib-2.0" \
-            -I"$runtime/lib/glib-2.0/include" -I"${1%/*}"
+        [ -r "$dir/rofi-nix.sh" ] || exit 1
+        # shellcheck source=config/waybar/scripts/rofi-nix.sh
+        . "$dir/rofi-nix.sh"
+        build_nix_controls_plugin "$dir/controls.c" "$rofi"
+        exit
     fi
     plugin=$(native_runtime="$rofi" build_native_helper "$dir/controls.c" -shared -fPIC "$@") || exit 1
-    plugin_dir=${plugin_dir:-$plugin.d}
-    mkdir -p "$plugin_dir" || exit 1
-    if [ ! -x "$plugin_dir/controls.so" ]; then
-        ln -sfnT "$plugin" "$plugin_dir/controls.so" || exit 1
-    fi
-    printf '%s\n' "$plugin_dir"
+    link_controls_plugin "$plugin" "$plugin.d"
 )
 
 case "${1:-}" in
