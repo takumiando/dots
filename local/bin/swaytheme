@@ -35,7 +35,7 @@ valid_theme_name() {
 
 read_palette() {
     if ! command -v yq >/dev/null 2>&1; then
-        die 'Go yq is required: nix profile add nixpkgs#yq-go'
+        die "Install Mike Farah's yq v4 to read the TOML palettes."
     fi
 
     # Parse and validate before touching any output; future fields may be added.
@@ -186,12 +186,10 @@ reload_sway() {
 
 reload_apps() {
     reload_sway
-    uid=$(id -u)
-    # Nix also launches wrapped binaries. pkill returns 1 when none match.
-    pkill -USR2 -u "$uid" -x 'waybar|\.waybar-wrapped' 2>/dev/null || {
-        [ "$?" -eq 1 ] || die 'Theme saved, but reloading Waybar failed.'
-    }
-    if pgrep -u "$uid" -x 'swaync|\.swaync-wrapped' >/dev/null 2>&1; then
+    sh "$sway_dir/session.sh" reload-waybar || die 'Theme saved, but reloading Waybar failed.'
+    swaync_owner=$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
+        org.freedesktop.DBus NameHasOwner s org.erikreider.swaync.cc 2>/dev/null) || swaync_owner=
+    if [ "$swaync_owner" = 'b true' ]; then
         swaync-client --reload-css --skip-wait || die 'Theme saved, but reloading SwayNC failed.'
     fi
     if systemctl --user --quiet is-active swayosd.service 2>/dev/null; then
