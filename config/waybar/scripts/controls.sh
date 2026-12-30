@@ -50,7 +50,9 @@ case "${1:-}" in
     if plugin_dir=$(build_controls_plugin); then
         export WAYBAR_CONTROLS_SCRIPT="$0"
         export ROFI_PLUGIN_PATH="$plugin_dir"
-        panel=$(brightnessctl -c backlight -m 2>/dev/null | cut -d, -f1)
+        WAYBAR_INITIAL_BACKLIGHT=$(brightnessctl -c backlight -m 2>/dev/null) || WAYBAR_INITIAL_BACKLIGHT=
+        export WAYBAR_INITIAL_BACKLIGHT
+        panel=${WAYBAR_INITIAL_BACKLIGHT%%,*}
         if [ -n "$panel" ]; then
             export WAYBAR_BACKLIGHT="/sys/class/backlight/$panel/brightness"
         fi
@@ -176,7 +178,11 @@ audio() {
 }
 
 brightness() {
-    brightnessctl -c backlight -m 2>/dev/null | awk -F, '
+    if [ "$retv" -eq 0 ] && [ "${WAYBAR_INITIAL_BACKLIGHT+x}" ]; then
+        printf '%s\n' "$WAYBAR_INITIAL_BACKLIGHT"
+    else
+        brightnessctl -c backlight -m 2>/dev/null
+    fi | awk -F, '
         $2 == "backlight" && $5 > 0 { printf "%d %s", int($3 * 60 / $5 + 0.5), $4; exit }
     '
 }
