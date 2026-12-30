@@ -8,7 +8,7 @@
         "custom/recording",
         "custom/fcitx5",
         "battery",
-        "network",
+        "custom/controls",
         "custom/clock"
     ],
     "sway/workspaces": {
@@ -44,7 +44,7 @@
         "return-type": "json",
         "restart-interval": 1
     },
-    "network": {
+    "custom/controls": {
         "format": "☰",
         "tooltip": false,
         "on-click": "sh \"$HOME/.config/waybar/scripts/controls.sh\"",
