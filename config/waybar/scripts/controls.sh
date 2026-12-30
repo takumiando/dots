@@ -5,12 +5,22 @@ build_controls_plugin() (
     dir=$(dirname "$(realpath "$0")")
     # shellcheck source=config/waybar/scripts/native-helper.sh
     . "$dir/native-helper.sh"
+    plugin_dir=
     if flags=$(pkg-config --cflags rofi gio-2.0 cairo 2>/dev/null); then
         # shellcheck disable=SC2086
         set -- $flags
     else
-        # NixOS keeps Rofi's headers with the binary, GLib and Cairo in dev outputs.
+        # Look up the cached plugin before searching the Nix store for headers.
         rofi=$(realpath "$(command -v rofi)") || exit 1
+        compiler=$(realpath "$(command -v cc)") || exit 1
+        key=$({ sha256sum "$dir/controls.c"; printf '%s\n' "$rofi" "$compiler"; } | sha256sum) || exit 1
+        plugin_dir=${XDG_CACHE_HOME:-$HOME/.cache}/waybar/controls-rofi-${key%% *}.d
+        if [ -x "$plugin_dir/controls.so" ]; then
+            printf '%s\n' "$plugin_dir"
+            exit 0
+        fi
+
+        # NixOS keeps Rofi's headers with the binary, GLib and Cairo in dev outputs.
         set -- /nix/store/*-glib-*-dev/lib/pkgconfig/glib-2.0.pc
         [ -f "$1" ] || exit 1
         glib=${1%/lib/pkgconfig/*}
@@ -20,11 +30,12 @@ build_controls_plugin() (
             -I"$runtime/lib/glib-2.0/include" -I"${1%/*}"
     fi
     plugin=$(build_native_helper "$dir/controls.c" -shared -fPIC "$@") || exit 1
-    mkdir -p "$plugin.d" || exit 1
-    if [ ! -e "$plugin.d/controls.so" ]; then
-        ln -s "$plugin" "$plugin.d/controls.so" || exit 1
+    plugin_dir=${plugin_dir:-$plugin.d}
+    mkdir -p "$plugin_dir" || exit 1
+    if [ ! -x "$plugin_dir/controls.so" ]; then
+        ln -sfnT "$plugin" "$plugin_dir/controls.so" || exit 1
     fi
-    printf '%s.d\n' "$plugin"
+    printf '%s\n' "$plugin_dir"
 )
 
 if [ "${1:-}" != "--menu" ]; then
