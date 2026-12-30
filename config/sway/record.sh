@@ -2,6 +2,15 @@
 set -eu
 
 unit=sway-record.service
+
+recording_status() {
+    pid=$(systemctl --user show "$unit" --property=MainPID --value) || return 1
+    [ "${pid:-0}" -gt 0 ] || return 0
+    elapsed=$(ps -p "$pid" -o etimes=) || return 0
+    printf 'REC %02d:%02d:%02d\n' \
+        "$((elapsed / 3600))" "$((elapsed / 60 % 60))" "$((elapsed % 60))"
+}
+
 if [ "$#" -eq 1 ] && [ "$1" = watch ]; then
     script_dir=$(dirname "$(realpath "$0")")
     helper_dir=$script_dir/../waybar/scripts
@@ -12,7 +21,7 @@ if [ "$#" -eq 1 ] && [ "$1" = watch ]; then
     fi
     previous=:
     while :; do
-        label=$(sh "$0" status) || label=
+        label=$(recording_status) || label=
         if [ "$label" != "$previous" ]; then
             printf '{"text":"%s"}\n' "$label"
             previous=$label
@@ -20,12 +29,8 @@ if [ "$#" -eq 1 ] && [ "$1" = watch ]; then
         sleep 0.5
     done
 elif [ "$#" -eq 1 ] && [ "$1" = status ]; then
-    pid=$(systemctl --user show "$unit" --property=MainPID --value)
-    [ "${pid:-0}" -gt 0 ] || exit 0
-    elapsed=$(ps -p "$pid" -o etimes=) || exit 0
-    printf 'REC %02d:%02d:%02d\n' \
-        "$((elapsed / 3600))" "$((elapsed / 60 % 60))" "$((elapsed % 60))"
-    exit 0
+    recording_status
+    exit
 elif [ "$#" -ne 0 ]; then
     echo 'Usage: record.sh [watch|status]' >&2
     exit 2
