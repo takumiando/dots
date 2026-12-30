@@ -1,8 +1,8 @@
 # Match the previous Noctalia timeouts; do not suspend on idle.
-timeout 600 'systemctl --user start hyprlock.service'
+timeout 600 'bash "${XDG_CONFIG_HOME:-$HOME/.config}/sway/lock.sh"'
 timeout 660 'swaymsg "output * power off"' resume 'swaymsg "output * power on"'
 
 # -w waits for the lock service to finish acquiring the session lock.
-before-sleep 'systemctl --user start hyprlock.service'
+before-sleep 'bash "${XDG_CONFIG_HOME:-$HOME/.config}/sway/lock.sh"'
 after-resume 'swaymsg "output * power on"'
-lock 'systemctl --user start hyprlock.service'
+lock 'bash "${XDG_CONFIG_HOME:-$HOME/.config}/sway/lock.sh"'

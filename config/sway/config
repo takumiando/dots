@@ -34,10 +34,9 @@ titlebar_border_thickness 0
 for_window [app_id="^com[.]mitchellh[.]ghostty[.](htop|wifitui|bluetui|wiremix)$"] floating enable, move position center
 for_window [title="^(Waypaper|nwg-displays)$"] floating enable, move position center
 
-# Complete initialization of the keyring unlocked by PAM at login.
 exec gnome-keyring-daemon --start --components=secrets
-exec waybar
-exec swaync
+set $session sh "$HOME/.config/sway/session.sh"
+exec $session
 exec $term --initial-window=false
 
 bindsym --no-repeat $mod+Return exec $term
@@ -53,14 +52,14 @@ bindsym $mod+Shift+minus move scratchpad
 bindsym $mod+Shift+s move scratchpad
 bindsym $mod+minus scratchpad show
 bindsym $mod+s scratchpad show
-bindsym $mod+Shift+c exec swaymsg reload && pkill -USR2 -u "$(id -u)" -x 'waybar|\.waybar-wrapped'
+bindsym $mod+Shift+c exec swaymsg reload && $session reload-waybar
 bindsym $mod+Shift+e exec sh "$HOME/.config/sway/session-menu.sh"
 
-# Locking and idle handling are managed by the sway-session user services.
-bindsym $mod+Mod1+l exec systemctl --user start hyprlock.service
-bindswitch --locked lid:on exec systemctl suspend
+set $lock bash "$HOME/.config/sway/lock.sh"
+bindsym $mod+Mod1+l exec $lock
+bindswitch --locked lid:on exec $lock && systemctl suspend
 
-# SwayOSD is started by sway-session.target; hardware keys also work while locked.
+# The media keys remain available while locked.
 bindsym --locked XF86AudioRaiseVolume exec swayosd-client --output-volume +5
 bindsym --locked XF86AudioLowerVolume exec swayosd-client --output-volume=-5
 bindsym --locked XF86AudioMute exec swayosd-client --output-volume mute-toggle
