@@ -10,12 +10,13 @@ link_controls_plugin() {
 }
 
 build_controls_plugin() (
-    dir=$(dirname "$(realpath "$0")")
     # shellcheck source=config/waybar/scripts/native-helper.sh
     . "$dir/native-helper.sh"
     rofi=$(realpath "$(command -v rofi)") || exit 1
-    if flags=$(pkg-config --cflags rofi gio-2.0 cairo 2>/dev/null) ||
-        flags=$(pkg-config --cflags gio-2.0 cairo 2>/dev/null); then
+    if command -v pkg-config >/dev/null 2>&1 && {
+        flags=$(pkg-config --cflags rofi gio-2.0 cairo 2>/dev/null) ||
+            flags=$(pkg-config --cflags gio-2.0 cairo 2>/dev/null)
+    }; then
         # shellcheck disable=SC2086
         set -- -I"${rofi%/bin/*}/include" $flags
     else
@@ -29,17 +30,25 @@ build_controls_plugin() (
     link_controls_plugin "$plugin" "$plugin.d"
 )
 
-case "${1:-}" in
---menu|--connections) ;;
-*)
+show_controls() {
+    script=$(realpath "$0")
+    dir=${script%/*}
     # shellcheck source=config/waybar/scripts/panels.sh
-    . "$(dirname "$(realpath "$0")")/panels.sh"
-    select_panel controls || exit 0
+    . "$dir/panels.sh"
+    # Check the plugin cache while closing other panels.
+    select_panel controls &
+    panel_job=$!
+    plugin_dir=$(build_controls_plugin) || plugin_dir=
+    wait "$panel_job" || exit 0
 
     read -r WAYBAR_CPU_START < /proc/stat
     export WAYBAR_CPU_START
-    if plugin_dir=$(build_controls_plugin); then
-        export WAYBAR_CONTROLS_SCRIPT="$0"
+    if [ -n "$plugin_dir" ]; then
+        cache_dir=$(mktemp -d "$XDG_RUNTIME_DIR/waybar-controls.XXXXXXXX")
+        trap 'rm -rf -- "$cache_dir"' EXIT
+        export WAYBAR_CONTROLS_CACHE="$cache_dir"
+        initial_network "$cache_dir" &
+        export WAYBAR_CONTROLS_SCRIPT="$script"
         export ROFI_PLUGIN_PATH="$plugin_dir"
         WAYBAR_INITIAL_BACKLIGHT=$(brightnessctl -c backlight -m 2>/dev/null) || WAYBAR_INITIAL_BACKLIGHT=
         export WAYBAR_INITIAL_BACKLIGHT
@@ -51,7 +60,7 @@ case "${1:-}" in
     else
         set -- -show controls -modes "controls:sh \"$0\" --menu" -kb-custom-2 Right,MouseSecondary
     fi
-    exec rofi -pid "$XDG_RUNTIME_DIR/waybar-controls.pid" "$@" \
+    rofi -pid "$XDG_RUNTIME_DIR/waybar-controls.pid" "$@" \
         -click-to-exit -hover-select -me-select-entry '' -me-accept-entry MousePrimary \
         -kb-move-char-back '' -kb-move-char-forward '' -ml-row-up '' -ml-row-down '' \
         -kb-cancel Escape,Control+g,Control+bracketleft \
@@ -66,8 +75,7 @@ case "${1:-}" in
         element selected { text-color: @foreground; }
         element-text { vertical-align: 0.5; }
     '
-    ;;
-esac
+}
 
 launch() {
     app=$1
@@ -116,6 +124,15 @@ network() {
     fi
     wide_value "$addr" Network
 }
+
+# Rofi may reach --menu before the prefetch finishes. Publish only complete rows.
+initial_network() {
+    flock 9
+    if [ ! -s "$1/network" ]; then
+        network > "$1/network.new"
+        mv "$1/network.new" "$1/network"
+    fi
+} 9>"$1/network.lock"
 
 bluetooth_status() {
     busctl --system --json=short call org.bluez / org.freedesktop.DBus.ObjectManager GetManagedObjects 2>/dev/null |
@@ -192,14 +209,18 @@ refresh_connection() {
     fi
 }
 
-if [ "$1" = --connections ]; then
+case "${1:-}" in
+--menu) ;;
+--connections)
     case ${3:-both} in
         network|bluetooth) refresh_connection "$3" "$2" ;;
         both) refresh_connection network "$2"; refresh_connection bluetooth "$2" ;;
         *) exit 2 ;;
     esac
     exit
-fi
+    ;;
+*) show_controls; exit ;;
+esac
 
 # Refresh bits shared with controls.c. Rofi's custom return codes start at 10.
 update_system=1
@@ -231,6 +252,8 @@ esac
 
 if [ "${2:-}" = --cache-dir ]; then
     cache_dir=$3
+elif [ -n "${WAYBAR_CONTROLS_CACHE:-}" ]; then
+    cache_dir=$WAYBAR_CONTROLS_CACHE
 else
     cache_dir=$(mktemp -d)
     trap 'rm -rf -- "$cache_dir"' EXIT
@@ -239,8 +262,13 @@ fi
 jobs=
 if [ ! -f "$cache_dir/system" ]; then
     update=$((update_system | update_volume | update_mic | update_brightness))
-    network > "$cache_dir/network" &
-    jobs=$!
+    if [ -z "${WAYBAR_CONTROLS_CACHE:-}" ]; then
+        network > "$cache_dir/network" &
+        jobs=$!
+    elif [ ! -s "$cache_dir/network" ]; then
+        initial_network "$cache_dir" &
+        jobs=$!
+    fi
     bluetooth > "$cache_dir/bluetooth" &
     jobs="$jobs $!"
 fi

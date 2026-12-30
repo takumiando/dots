@@ -1,5 +1,4 @@
 #include <gio/gio.h>
-#include <glib/gstdio.h>
 #include <rofi/mode-private.h>
 #include <stdio.h>
 #include <string.h>
@@ -27,7 +26,7 @@ static guint pending;
 static GSubprocess *connections;
 static guint connection_timer;
 static const char *script_path;
-static char *cache_dir;
+static const char *cache_dir;
 static char *brightness;
 static guint system_timer, brightness_timer, audio_source;
 static unsigned int samples;
@@ -324,20 +323,6 @@ static void stop(Mode *sw)
         g_subprocess_force_exit(connections);
         g_clear_object(&connections);
     }
-    if (cache_dir) {
-        GDir *dir = g_dir_open(cache_dir, 0, NULL);
-        if (dir) {
-            const char *name;
-            while ((name = g_dir_read_name(dir))) {
-                char *path = g_build_filename(cache_dir, name, NULL);
-                g_unlink(path);
-                g_free(path);
-            }
-            g_dir_close(dir);
-        }
-        g_rmdir(cache_dir);
-        g_clear_pointer(&cache_dir, g_free);
-    }
     if (event_lines) {
         g_string_free(event_lines, TRUE);
         event_lines = NULL;
@@ -366,17 +351,10 @@ static int start(Mode *sw)
     if (!script_path)
         return FALSE;
     char *quoted_script = g_shell_quote(script_path);
-    cache_dir = g_dir_make_tmp("waybar-controls-XXXXXX", NULL);
-    char *cache_option = NULL;
-    if (cache_dir) {
-        char *quoted_dir = g_shell_quote(cache_dir);
-        cache_option = g_strdup_printf(" --cache-dir %s", quoted_dir);
-        g_free(quoted_dir);
-    }
-    char *command = g_strdup_printf("controls:sh %s --menu%s", quoted_script, cache_option ? cache_option : "");
+    cache_dir = g_getenv("WAYBAR_CONTROLS_CACHE");
+    char *command = g_strdup_printf("controls:sh %s --menu", quoted_script);
     script = script_mode_parse_setup(command);
     g_free(command);
-    g_free(cache_option);
     g_free(quoted_script);
     if (!script) {
         stop(sw);
