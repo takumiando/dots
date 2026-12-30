@@ -7,12 +7,15 @@ build_native_helper() (
     compiler=$(realpath "$compiler") || exit 1
     [ -r "$source_file" ] || exit 1
 
-    # Linker arguments include the resolved libsystemd path on NixOS.
-    key=$({ sha256sum "$source_file" "$compiler"; printf '%s\n' "$@"; } | sha256sum) || exit 1
+    inputs=$(sha256sum "$source_file" "$compiler" ${native_runtime:+"$native_runtime"}) || exit 1
+    key=$(printf '%s\n' "$inputs" "$@" | sha256sum) || exit 1
     cache_dir=${XDG_CACHE_HOME:-$HOME/.cache}/waybar
     name=${source_file##*/}
     binary=$cache_dir/${name%.c}-${key%% *}
-    if [ -x "$binary" ]; then
+    cache_valid() {
+        [ -x "$binary" ] && sha256sum --check --status "$binary.headers" 2>/dev/null
+    }
+    if cache_valid; then
         printf '%s\n' "$binary"
         exit
     fi
@@ -20,13 +23,15 @@ build_native_helper() (
     mkdir -p -- "$cache_dir" || exit 1
     exec 9>"$binary.lock"
     flock 9 || exit 1
-    if [ ! -x "$binary" ]; then
+    if ! cache_valid; then
         temporary=$(mktemp -- "$cache_dir/.${name%.c}.XXXXXXXX") || exit 1
-        if ! "$compiler" -O2 "$source_file" -o "$temporary" "$@" ||
-            ! chmod 700 "$temporary" || ! mv -f -- "$temporary" "$binary"; then
-            rm -f -- "$temporary"
-            exit 1
-        fi
+        trap 'rm -f -- "$temporary" "$temporary.d" "$temporary.headers"' EXIT
+        "$compiler" -O2 -MD -MP -MF "$temporary.d" "$source_file" -o "$temporary" "$@" || exit 1
+        # -MP emits one target per included header, including system headers with -MD.
+        sed -n 's/:$//p' "$temporary.d" | xargs -r sha256sum -- > "$temporary.headers" || exit 1
+        chmod 700 "$temporary" || exit 1
+        mv -f -- "$temporary" "$binary" || exit 1
+        mv -f -- "$temporary.headers" "$binary.headers" || exit 1
     fi
     printf '%s\n' "$binary"
 )

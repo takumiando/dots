@@ -5,13 +5,13 @@ build_controls_plugin() (
     dir=$(dirname "$(realpath "$0")")
     # shellcheck source=config/waybar/scripts/native-helper.sh
     . "$dir/native-helper.sh"
+    rofi=$(realpath "$(command -v rofi)") || exit 1
     plugin_dir=
     if flags=$(pkg-config --cflags rofi gio-2.0 cairo 2>/dev/null); then
         # shellcheck disable=SC2086
         set -- $flags
     else
         # Look up the cached plugin before searching the Nix store for headers.
-        rofi=$(realpath "$(command -v rofi)") || exit 1
         compiler=$(realpath "$(command -v cc)") || exit 1
         key=$({ sha256sum "$dir/controls.c"; printf '%s\n' "$rofi" "$compiler"; } | sha256sum) || exit 1
         plugin_dir=${XDG_CACHE_HOME:-$HOME/.cache}/waybar/controls-rofi-${key%% *}.d
@@ -29,7 +29,7 @@ build_controls_plugin() (
         set -- -I"${rofi%/bin/*}/include" -I"$glib/include/glib-2.0" \
             -I"$runtime/lib/glib-2.0/include" -I"${1%/*}"
     fi
-    plugin=$(build_native_helper "$dir/controls.c" -shared -fPIC "$@") || exit 1
+    plugin=$(native_runtime="$rofi" build_native_helper "$dir/controls.c" -shared -fPIC "$@") || exit 1
     plugin_dir=${plugin_dir:-$plugin.d}
     mkdir -p "$plugin_dir" || exit 1
     if [ ! -x "$plugin_dir/controls.so" ]; then
