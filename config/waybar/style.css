@@ -81,10 +81,6 @@ button:hover {
     background: @background;
 }
 
-#workspaces button.focused, #workspaces button.active {
-    color: @accent;
-}
-
 #battery,
 #custom-clock,
 #custom-controls,
@@ -108,22 +104,18 @@ button:hover {
     padding-right: 10px;
 }
 
+#workspaces button.focused,
+#workspaces button.active,
+#battery.critical,
+#custom-media.playing,
 #custom-clock.notification,
 #custom-recording,
 #scratchpad {
     color: @accent;
 }
 
-#battery.critical {
-    color: @accent;
-}
-
 label:focus {
     background-color: @background;
-}
-
-#custom-media.playing {
-    color: @accent;
 }
 
 #scratchpad {
