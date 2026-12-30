@@ -81,26 +81,6 @@ launch() {
     exit 0
 }
 
-theme=${XDG_CONFIG_HOME:-"$HOME/.config"}/sway/theme
-sink=@DEFAULT_AUDIO_SINK@
-source=@DEFAULT_AUDIO_SOURCE@
-action=${ROFI_RETV:-0}:${ROFI_INFO:-}
-case "$action" in
-    1:Network)   launch wifitui -e wifitui --theme="$theme.wifitui.toml" ;;
-    1:Bluetooth) launch bluetui --config-file="$theme.bluetui.ghostty" -e bluetui ;;
-    1:System)    launch htop -e htop ;;
-    1:Volume)    launch wiremix -e wiremix --tab output ;;
-    1:Mic)       launch wiremix -e wiremix --tab input ;;
-    1:Volume-mute) swayosd-client --output-volume mute-toggle ;;
-    1:Mic-mute)    swayosd-client --input-volume mute-toggle ;;
-    1:Volume-bar|10:Volume-bar) swayosd-client --output-volume=-5 ;;
-    1:Mic-bar|10:Mic-bar)       swayosd-client --input-volume=-5 ;;
-    11:Volume-bar) swayosd-client --output-volume +5 ;;
-    11:Mic-bar)    swayosd-client --input-volume +5 ;;
-    1:Brightness-bar|10:Brightness-bar) swayosd-client --brightness=-5 ;;
-    11:Brightness-bar) swayosd-client --brightness +5 ;;
-esac
-
 cell() {
     printf '%s\000info\037%s\n' "${1:- }" "$2"
 }
@@ -198,20 +178,57 @@ brightness() {
     '
 }
 
-backlight=$(brightness)
+connection_rows() (
+    network > "$1/connections" &
+    network_pid=$!
+    cell Bluetooth Bluetooth > "$1/bluetooth"
+    cell "$(bluetooth)" Bluetooth >> "$1/bluetooth"
+    cell '' Bluetooth >> "$1/bluetooth"
+    wait "$network_pid"
+    cat "$1/bluetooth" >> "$1/connections"
+)
+
+theme=${XDG_CONFIG_HOME:-"$HOME/.config"}/sway/theme
+sink=@DEFAULT_AUDIO_SINK@
+source=@DEFAULT_AUDIO_SOURCE@
+action=${ROFI_RETV:-0}:${ROFI_INFO:-}
+case "$action" in
+    1:Network)   launch wifitui -e wifitui --theme="$theme.wifitui.toml" ;;
+    1:Bluetooth) launch bluetui --config-file="$theme.bluetui.ghostty" -e bluetui ;;
+    1:System)    launch htop -e htop ;;
+    1:Volume)    launch wiremix -e wiremix --tab output ;;
+    1:Mic)       launch wiremix -e wiremix --tab input ;;
+    1:Volume-mute) swayosd-client --output-volume mute-toggle ;;
+    1:Mic-mute)    swayosd-client --input-volume mute-toggle ;;
+    1:Volume-bar|10:Volume-bar) swayosd-client --output-volume=-5 ;;
+    1:Mic-bar|10:Mic-bar)       swayosd-client --input-volume=-5 ;;
+    11:Volume-bar) swayosd-client --output-volume +5 ;;
+    11:Mic-bar)    swayosd-client --input-volume +5 ;;
+    1:Brightness-bar|10:Brightness-bar) swayosd-client --brightness=-5 ;;
+    11:Brightness-bar) swayosd-client --brightness +5 ;;
+esac
+
+rows=$(mktemp -d)
+trap 'rm -rf -- "$rows"' EXIT
+connection_rows "$rows" &
+connections_pid=$!
 foreground=$(sed -n 's/^ *foreground: \(#[0-9a-fA-F]*\);/\1/p' "$theme.rasi")
+audio Volume "$sink" > "$rows/volume" &
+volume_pid=$!
+audio Mic "$source" > "$rows/mic" &
+mic_pid=$!
+backlight=$(brightness)
+system_usage > "$rows/system"
+wait "$connections_pid"
+wait "$volume_pid"
+wait "$mic_pid"
+
 printf '\000markup-rows\037true\n\000no-custom\037true\n\000keep-selection\037true\n\000use-hot-keys\037true\n'
 lines=5
-[ -z "$backlight" ] || lines=$((lines + 1))
+[ -z "$backlight" ] || lines=6
 printf '\000theme\037listview { lines: %d; }\n' "$lines"
 
-network
-cell Bluetooth Bluetooth
-cell "$(bluetooth)" Bluetooth
-cell '' Bluetooth
-system_usage
-audio Volume "$sink"
-audio Mic "$source"
+cat "$rows/connections" "$rows/system" "$rows/volume" "$rows/mic"
 if [ -n "$backlight" ]; then
     meter Brightness "$backlight" Brightness
 fi
